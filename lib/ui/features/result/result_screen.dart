@@ -173,6 +173,7 @@ class ResultScreen extends StatefulWidget {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: _ResultScreenState
 /// 목적: 결과 화면의 상태를 관리한다. 측정 결과를 읽어 오고, 비교 대상을
 ///       고르고, 메일 · 재실행으로 넘긴다.
@@ -261,30 +262,26 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   /// 작성: 2026-10-04 18:15:24 · 박건준
-  /// 수정: 2026-10-27 11:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: _rerun
-  /// 목적: 이 결과와 같은 현장 정보로 곧바로 다시 측정한다. 순서대로
-  ///       진행한다.
-  ///       1. 되살린 현장 정보가 지금 필수 항목을 다 갖췄는지
-  ///          `SiteInfo.validate()` 로 본다. 하중을 받기 전의 예전 결과 ·
-  ///          lb 결과는 걸린다. 그때는 홈에서 채우라고 안내만 하고
-  ///          멈춘다 — 그대로 재면 측정이 끝난 뒤 저장 검사에서 거절돼
-  ///          운행 한 번이 버려진다
-  ///       2. 운전 방향을 다시 고르게 한다. 상승 측정 다음은 보통 하강이라
-  ///          그대로 두면 리포트의 방향이 틀린다
-  ///       3. 시작 화면을 거치지 않으므로 여기서 마이크 권한을 받는다
-  ///       4. 이 화면을 측정 화면으로 바꾼다. 재측정이 끝난 뒤 뒤로 가면
-  ///          이 화면을 연 곳으로 돌아간다
-  ///       어느 단계에서든 취소하면 이 화면에 머문다. 진행하는 동안에는
-  ///       버튼을 막는다. 참고사항은 측정마다 새로 적으므로 넘기지 않는다
-  ///       (`SiteInfo.fromResult()`).
+  /// 목적: 같은 제번 · 현장명 · 측정 구간으로 다시 측정한다.
+  ///       삭제한 방향 · 기종 · 하중 · 해석 종류는 이전 결과에서 복사하지 않는다.
+  ///       남은 필수 입력을 검사하고 마이크 권한을 받은 뒤 측정 화면으로 이동한다.
+  ///       이전 결과와 저장 파일은 바꾸지 않는다. 참고사항은 매 측정마다 비운다.
   Future<void> _rerun() async {
     final result = _result; // 다시 잴 측정 결과
     if (result == null || _rerunning) return;
     setState(() => _rerunning = true);
     try {
       // → 로직 이동: SiteInfo.fromResult()
-      final site = SiteInfo.fromResult(result); // 지난 측정의 현장 정보
+      // → 로직 이동: SiteInfo.copyWith()
+      final site = SiteInfo.fromResult(result).copyWith(
+        // 재실행도 새 측정이므로 삭제한 항목을 이전 기록에서 가져오지 않는다.
+        direction: '',
+        model: '',
+        load: '',
+        analysisType: '',
+      ); // 지난 측정의 제번 · 현장명 · 측정 구간
       // → 로직 이동: SiteInfo.validate()
       if (site.validate().isNotEmpty) {
         // → 로직 이동: showAppConfirmDialog()
@@ -292,20 +289,14 @@ class _ResultScreenState extends State<ResultScreen> {
           context,
           title: '현장 정보 확인',
           message:
-              '이 측정에는 지금 필요한 현장 정보(하중 등) 중 '
+              '이 측정에는 지금 필요한 현장 정보(제번·현장명·측정 구간) 중 '
               '빠진 항목이 있습니다.\n홈에서 빠진 항목을 입력한 뒤 측정하세요.',
           confirmLabel: '확인',
           barrierDismissible: true,
         );
         return;
       }
-      // → 로직 이동: _askDirection()
-      final direction = await _askDirection(result.direction); // 고른 방향
-      if (direction == null || !mounted) return;
-      // → 로직 이동: SiteInfo.copyWith()
-      MeasurementSession.instance.currentSite = site.copyWith(
-        direction: direction,
-      );
+      MeasurementSession.instance.currentSite = site;
       // → 로직 이동: ensureMicPermission()
       final proceed = await ensureMicPermission(
         context,
@@ -317,55 +308,6 @@ class _ResultScreenState extends State<ResultScreen> {
     } finally {
       if (mounted) setState(() => _rerunning = false);
     }
-  }
-
-  /// 작성: 2026-10-05 10:03:35 · 박건준
-  /// 수정: 2026-10-28 10:00:00 · 박건준
-  /// 함수: _askDirection
-  /// 목적: 다시 잴 운전 방향을 고르게 한다. 상승 · 하강 두 버튼을 같은
-  ///       모양 · 같은 폭으로 좌우에 나란히 둔다 — 예전에는 지난 측정의 반대
-  ///       방향만 채운 버튼이 한 줄을 다 차지하고 다른 방향은 글자처럼 보였다
-  ///       (2026-10-28 사용자 지시 "둘 다 버튼처럼, 좌우로, 똑같은 모양").
-  ///       지난 방향은 문구로 알린다. 바깥을 누르면 취소다.
-  /// 인자: last — 지난 측정의 운전 방향
-  /// 반환: 고른 방향(`SiteInfo.directionUp` 또는 `directionDown`).
-  ///       취소했으면 null
-  Future<String?> _askDirection(String last) {
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('운전 방향 확인', style: AppText.subhead),
-        content: Text(
-          '이번 측정의 운전 방향을 고르세요.\n지난 측정은 $last 이었습니다.',
-          style: AppText.body,
-        ),
-        actions: [
-          Row(
-            // 상승 · 하강을 같은 폭으로 나눈 한 줄
-            children: [
-              for (final option in <String>[
-                SiteInfo.directionUp,
-                SiteInfo.directionDown,
-              ]) ...[
-                if (option != SiteInfo.directionUp)
-                  const SizedBox(width: AppDims.gap),
-                Expanded(
-                  child: OutlinedButton(
-                    // 주 버튼 높이를 직접 준다 — 대화상자 버튼 줄은 앱
-                    // 테마 높이를 따르지 않을 때가 있어 56dp 를 지킨다
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(AppDims.buttonH),
-                    ),
-                    onPressed: () => Navigator.of(ctx).pop(option),
-                    child: Text(option),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
   }
 
   /// 작성: 2026-10-04 18:15:24 · 박건준
@@ -404,16 +346,14 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   /// 작성: 2026-10-04 18:15:24 · 박건준
-  /// 수정: 2026-10-27 13:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: _buildHeader
-  /// 목적: 어느 측정인지 알려주는 머리 카드를 만든다. 방향 · 제번
-  ///       (`MeasurementNaming.title()`, "up_제번") · 현장명,
-  ///       측정 일시, 운전 방향 · 층 · 기종을 보여준다. 주소는 받지 않아
-  ///       (2026-10-27) 예전 결과에 있어도 보이지 않는다.
-  ///       층은 출발층 → 도착층이다(하강이면 최상층 → 최하층, 리포트 1쪽
-  ///       층 정보와 같은 `SiteInfo.startStopFloors()`). 지하층은 "B1".
-  /// 인자: result — 보여줄 측정 결과
-  /// 반환: 머리 카드 위젯
+  /// 목적: 저장된 측정 이름 · 현장명 · 측정일시 · 측정 구간을 표시한다.
+  ///       방향이 없는 신규 기록은 `최하층 ~ 최상층`으로 표시한다.
+  ///       방향이 있던 기존 기록만 `SiteInfo.startStopFloors()`의 출발 → 도착 순서와
+  ///       저장된 방향 · 기종을 유지한다. 주소는 과거 결과에 있어도 표시하지 않는다.
+  /// 인자: result — 표시할 저장 결과
+  /// 반환: 결과 머리 카드
   Widget _buildHeader(MeasurementResult result) {
     // → 로직 이동: KoreaTime.minuteLabel()
     final when = KoreaTime.minuteLabel(result.dateTime); // 측정 일시 문구
@@ -437,8 +377,12 @@ class _ResultScreenState extends State<ResultScreen> {
           Text(when, style: AppText.caption),
           Text(
             // → 로직 이동: SiteInfo.floorLabel()
-            '${result.direction} · ${SiteInfo.floorLabel(start)}층 → '
-            '${SiteInfo.floorLabel(stop)}층${model == null ? '' : ' · $model'}',
+            MeasurementNaming.directionTag(result.direction) ==
+                    MeasurementNaming.neutralTag
+                ? '측정 구간 · ${SiteInfo.floorLabel(result.bottomFloor)}층 ~ '
+                      '${SiteInfo.floorLabel(result.topFloor)}층'
+                : '${result.direction} · ${SiteInfo.floorLabel(start)}층 → '
+                      '${SiteInfo.floorLabel(stop)}층${model == null ? '' : ' · $model'}',
             style: AppText.caption,
           ),
         ],

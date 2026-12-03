@@ -29,6 +29,7 @@ class ResultChartsScreen extends StatefulWidget {
 }
 
 /// 작성: 2026-10-27 14:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: _ResultChartsScreenState
 /// 목적: 그래프 화면의 상태. 측정 결과를 읽어 그래프 묶음(`ResultCharts`)에
 ///       넘긴다.
@@ -68,10 +69,11 @@ class _ResultChartsScreenState extends State<ResultChartsScreen> {
   }
 
   /// 작성: 2026-10-27 14:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: build
   /// 목적: 그래프 화면을 그린다. 읽는 중이면 진행 표시, 못 찾았으면 안내
   ///       박스, 그 밖에는 어느 측정인지(`MeasurementNaming.title()`) 한 줄과
-  ///       그래프 네 장을 쌓는다.
+  ///       그래프 여섯 장을 쌓는다.
   /// 인자: context — 이 화면이 어디에 놓이는지 알려주는 값
   /// 반환: 그래프 화면 전체를 담는 `Scaffold` 위젯
   @override

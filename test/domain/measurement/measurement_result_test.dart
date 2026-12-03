@@ -36,13 +36,43 @@ MeasurementResult _result({String? signalConditioning}) {
 }
 
 /// 작성: 2026-10-07 02:22:28 · 박건준
-/// 수정: 2026-10-11 16:58:59 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: 측정 결과의 신호 처리 방식(`signalConditioning`)과 현장 정보 새
 ///       항목(하중 · 단위 · 해석 종류 · 우편번호 · 참고사항)이 JSON 저장 ·
 ///       복원을 거쳐 그대로 남는지, 그 필드가 없던 예전 파일은 null 로
 ///       읽히는지 시험한다.
 void main() {
+  test('소음 최대 위치는 저장·복사 후 유지하고 예전 기록은 null로 읽는다', () {
+    final original = _result().copyWith(noiseMax: 65, noiseMaxPositionM: 7.25);
+    final restored = MeasurementResult.fromJson(jsonEncode(original.toMap()));
+    expect(restored.noiseMaxPositionM, 7.25);
+    expect(restored.copyWith(engineerName: '표시 변경').noiseMaxPositionM, 7.25);
+    final legacy = original.toMap()..remove('noiseMaxPositionM');
+    final old = MeasurementResult.fromJson(jsonEncode(legacy));
+    expect(old.noiseMax, 65);
+    expect(old.noiseMaxPositionM, isNull);
+  });
+  test('X·Y 최대 위치는 저장·복원과 복사에서 유지하고 예전 기록에는 채우지 않는다', () {
+    final original = _result().copyWith(
+      xPtpPositionM: 4.25,
+      yPtpPositionM: 12.75,
+      zPtpPositionM: 19.0,
+    );
+    final restored = MeasurementResult.fromJson(jsonEncode(original.toMap()));
+    expect(restored.xPtpPositionM, 4.25);
+    expect(restored.yPtpPositionM, 12.75);
+    final copied = restored.copyWith(engineerName: '다른 표시 정보');
+    expect(copied.xPtpPositionM, 4.25);
+    expect(copied.yPtpPositionM, 12.75);
+    final legacy = original.toMap()
+      ..remove('xPtpPositionM')
+      ..remove('yPtpPositionM');
+    final old = MeasurementResult.fromJson(jsonEncode(legacy));
+    expect(old.xPtpPositionM, isNull);
+    expect(old.yPtpPositionM, isNull);
+    expect(old.zPtpPositionM, 19.0);
+  });
   test('현장 정보 새 항목이 JSON 쓰기 · 읽기 왕복에서 그대로 남는다', () {
     final original = _result().copyWith(
       load: 2000.0,

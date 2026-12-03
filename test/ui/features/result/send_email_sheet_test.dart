@@ -207,6 +207,7 @@ Future<void> _openSheet(WidgetTester tester, {double bottomInset = 0}) async {
 }
 
 /// 작성: 2026-10-10 13:54:43 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: _sendAndCapture
 /// 목적: "보내기" 를 누르고, 파일 읽기 · 복사처럼 시험 시계 밖에서 도는
 ///       작업이 끝날 틈을 준 뒤 메일 앱 자리에 넘어온 메일을 돌려준다.
@@ -218,14 +219,20 @@ Future<Email> _sendAndCapture(
   _RecordingEmailSender sender,
 ) async {
   await tester.tap(find.widgetWithText(ElevatedButton, '보내기'));
-  for (var round = 0; round < 40 && sender.sent == null; round++) {
+  // 파일 읽기 · PDF 준비 · 첨부 복사는 실제 IO다. 400ms만 기다린 뒤
+  // 가상 시계의 pumpAndSettle로 넘어가면, 느린 파일 접근 중인 로딩
+  // 애니메이션 때문에 검사만 간헐적으로 시간 초과한다. 실제 메일
+  // 작성창 호출을 최대 5초 기다리고, 호출이 없으면 바로 실패시킨다.
+  final timer = Stopwatch()..start(); // 실제 IO 완료를 기다리는 상한 시간
+  while (sender.sent == null && timer.elapsed < const Duration(seconds: 5)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
+    // 실제 IO와 테스트 쪽 비동기 작업을 모두 진행시킨다.
     await tester.pump();
   }
-  await tester.pumpAndSettle();
   expect(sender.sent, isNotNull, reason: '메일 앱 작성창을 부르지 않았다');
+  await tester.pumpAndSettle();
   return sender.sent!;
 }
 
@@ -254,7 +261,7 @@ bool _checked(WidgetTester tester, String email) {
 }
 
 /// 작성: 2026-10-04 16:44:32 · 박건준
-/// 수정: 2026-10-18 10:12:30 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: 메일 시트를 시험한다.
 ///       - 받는 사람: 지난번 보낸 주소만 미리 고르는지, 여러 개를 고를 수
@@ -478,7 +485,7 @@ void main() {
       'up_NOISE_J-1_$_jobId.m4a',
     ]);
     expect(email.body, isNot(contains('누락')));
-    expect(email.subject, 'TUNE Summary Report-up-J-1');
+    expect(email.subject, 'V-check Summary Report-J-1');
   });
 
   testWidgets('거치 · 미보정 기종 경고 줄은 본문에 넣지 않는다', (tester) async {

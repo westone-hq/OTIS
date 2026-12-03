@@ -39,14 +39,14 @@ enum MeasurementFile {
 }
 
 /// 작성: 2026-10-27 13:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: MeasurementNaming
-/// 목적: 사람이 보는 측정 이름과 산출물 파일 이름을 만든다. 맨 앞에 운전
-///       방향(상승 `up` · 하강 `dn`)을 붙여 같은 제번의 상승 · 하강을
-///       가른다. 기기 저장 파일 · 메일 첨부 · 저장 결과 목록 · 결과 화면 ·
-///       메일 제목이 이 한 곳을 쓴다.
-/// 근거: 인용 — 2026-10-27 사용자 지시 "산출되는 파일명에 up, dn 을 맨 앞에
-///       표기해서 상승 하강 구분(up_제번), Tune 문구는 삭제, 앱 내 저장에도
-///       반영", "RAW NOISE 처럼 pdf 도 REPORT 로"
+/// 목적: 측정 표시 이름과 REPORT · RAW · NOISE 파일 이름을 만든다.
+///       방향이 저장된 기록은 기존 `up` · `dn`을 유지하고 방향 미입력은
+///       중립 접두부 `measure`를 사용한다. 방향을 임의로 판별하지 않는다.
+///       기기 파일 · 첨부 이름 · 저장 목록 · 결과 화면이 같은 규칙을 사용한다.
+///       메일 제목은 접두부를 빼므로 `MailComposer.subject()`가 별도로 만든다.
+/// 근거: 인용 — 2026-12-03 신규 기록만 measure 사용 및 메일 제목 꼬리 삭제.
 abstract final class MeasurementNaming {
   /// 작성: 2026-10-27 13:00:00 · 박건준
   /// 변수: upTag
@@ -54,26 +54,42 @@ abstract final class MeasurementNaming {
   static const String upTag = 'up';
 
   /// 작성: 2026-10-27 13:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: downTag
   /// 목적: 하강 측정 표시.
   static const String downTag = 'dn';
 
+  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 변수: neutralTag
+  /// 목적: 방향을 입력하지 않는 신규 기록의 중립 접두부.
+  /// 근거: 인용 — 2026-12-03 사용자 결정 "신규 기록만 measure 접두부 사용".
+  static const String neutralTag = 'measure';
+
   /// 작성: 2026-10-27 13:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: directionTag
   /// 목적: 운전 방향을 이름 앞 표시로 바꾼다. 예전 표기("상부 → 하부")도
   ///       하강으로 읽는다(`SiteInfo.isDownward()`).
   /// 인자: direction — 저장된 운전 방향
-  /// 반환: `upTag` 또는 `downTag`
-  static String directionTag(String direction) =>
-      // → 로직 이동: SiteInfo.isDownward()
-      SiteInfo.isDownward(direction) ? downTag : upTag;
+  /// 반환: 기존 방향이 있으면 `upTag` · `downTag`, 없으면 `neutralTag`
+  static String directionTag(String direction) {
+    // → 로직 이동: SiteInfo.isDownward()
+    if (SiteInfo.isDownward(direction)) return downTag;
+    if (direction == SiteInfo.directionUp ||
+        direction == '하부 → 상부' ||
+        direction == '하부에서 상부로') {
+      return upTag;
+    }
+    // 2026-12-03: 방향을 입력받지 않는 신규 기록은 중립 접두부를 쓴다.
+    return neutralTag;
+  }
 
   /// 작성: 2026-10-27 13:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: title
-  /// 목적: 사람이 보는 측정 이름을 만든다. 저장 결과 목록 · 결과 화면 머리 ·
-  ///       비교 줄이 제번 대신 쓴다.
-  /// 인자: result — 측정 결과
-  /// 반환: "up_제번" 꼴 이름
+  /// 목적: 저장 목록 · 결과 머리말 · 비교 줄에서 쓸 측정 이름을 만든다.
+  /// 인자: result — 저장된 측정 결과
+  /// 반환: `measure_제번`. 방향이 있던 기록은 기존 `up_제번` · `dn_제번`이다.
   static String title(MeasurementResult result) =>
       // → 로직 이동: directionTag()
       '${directionTag(result.direction)}_${result.jobNo}';

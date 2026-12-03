@@ -7,7 +7,7 @@ import 'package:vibration_checker/domain/config/capture_config.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
 
 /// 작성: 2026-07-03 15:21:58 · 박건준
-/// 수정: 2026-10-22 15:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: MeasurementResult
 /// 목적: 측정 한 건을 리포트 · 목록 · 메일이 읽는 형태로 담는다.
 ///       `MeasurementAssembler` 가 격자 환산 결과에서 만들고,
@@ -32,23 +32,23 @@ class MeasurementResult {
   /// 최상층. 지하층은 음수
   final int topFloor;
 
-  /// 운전 방향
+  /// 기존 기록의 운전 방향. 방향을 받지 않는 신규 기록은 빈 문자열.
   final String direction;
 
   /// 엘리베이터 기종 ("Gen2", "기타" 등). null 이면 입력되지 않았다
   final String? model;
 
   /// 하중. 입력한 숫자 그대로이고 단위는 `loadUnit` 이다 — 환산하지
-  /// 않는다. null 이면 하중을 받기 전의 예전 측정이다
+  /// 않는다. null은 미입력이며 하중 입력을 삭제한 신규 측정도 포함한다.
   final double? load;
 
-  /// 하중 단위. 새 결과는 늘 `SiteInfo.loadUnit`("kg")이다. 단위를 고를 수
+  /// 하중 단위. 하중이 있을 때 `SiteInfo.loadUnit`("kg")을 쓴다. 단위를 고를 수
   /// 있던 빌드(2026-10-11 ~ 10-13)로 저장한 결과는 "lb" 일 수 있다. null
   /// 이면 `load` 와 같은 이유
   final String? loadUnit;
 
   /// 해석 종류 (`SiteInfo.analysisTypeOptions` 가운데 하나, 예: "층간 시험").
-  /// null 이면 해석 종류를 받기 전의 예전 측정이다
+  /// null은 미입력이며 분석 내용 입력을 삭제한 신규 측정도 포함한다.
   final String? analysisType;
 
   /// 우편번호 (숫자 5자리 문자열). 2026-10-11 ~ 10-27 사이 결과에만 있고
@@ -91,6 +91,12 @@ class MeasurementResult {
   /// Y축 진동 최대 P2P (mg). 정의와 null 의 뜻은 `xPtp` 와 같다
   final double? yPtp;
 
+  /// X · Y 최대 반주기 P2P가 발생한 위치 (m, 하부층 정지레벨 기준).
+  /// 각 축의 최대 P2P 쌍 중 절댓값이 큰 봉우리의 위치다. 저장하지 않았던
+  /// 예전 기록이나 최대 P2P를 계산할 수 없는 기록은 null이다.
+  final double? xPtpPositionM;
+  final double? yPtpPositionM;
+
   /// Z축 진동 최대 P2P (mg). 2026-10-21 부터는 정속 구간(`motionZones`)
   /// 안 최대 반주기 P2P 다 — OTIS 리포트 수직 `a_z,ptp` 와 같은 정의다.
   /// 처리 방식에 `+zones(` 가 없는 그 전 결과는 운행 구간 전체의 최대이고,
@@ -106,7 +112,7 @@ class MeasurementResult {
   final double? zJptp;
 
   /// `zPtp` 가 나온 순간의 위치 (m, 하부층 정지레벨 기준). 리포트 1쪽
-  /// 수직 최대가 황색 · 적색일 때 문구에 쓴다. null 의 뜻은 `zJptp` 와 같다
+  /// 수직 최대의 위치 설명에 쓴다. null 의 뜻은 `zJptp` 와 같다
   final double? zPtpPositionM;
 
   /// X축 진동 A95 (mg). `xPtp` 와 같은 반주기 P2P 값들의 95백분위다.
@@ -124,6 +130,10 @@ class MeasurementResult {
   /// 최대다. 운행 구간이 들어가기 전 결과는 측정 전체의 최대다. null 이면
   /// 잴 수 있는 표본이 없었거나(마이크 권한 없음) 운행 구간을 정하지 못했다
   final double? noiseMax;
+
+  /// 소음 최대값이 운행 구간에서 처음 나온 시점의 위치 (m, 하부층 기준).
+  /// 미측정이거나 위치를 저장하지 않았던 예전 기록이면 null이다.
+  final double? noiseMaxPositionM;
 
   /// 운행 거리 (m). 방향과 무관한 누적 이동량이다. null 이면 수직
   /// 가속도가 없어 구하지 못했다
@@ -242,7 +252,7 @@ class MeasurementResult {
   final String? baselineSource;
 
   /// 작성: 2026-07-03 15:21:58 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: MeasurementResult
   /// 목적: 측정 결과 값들을 그대로 담는 생성자.
   /// 인자: id — 결과 식별자
@@ -267,6 +277,7 @@ class MeasurementResult {
   ///       측정이면 null
   ///       xA95, yA95, zA95 — 축별 진동 A95 (mg). 계산하지 않았으면 null
   ///       noiseMax — 소음 최대 (dBA). 잴 수 있는 표본이 없으면 null
+  ///       noiseMaxPositionM — 운행 구간 안 첫 소음 최대 시점의 위치 (m)
   ///       distance — 운행거리 (m). 방향 무관 누적 이동량
   ///       maxSpeed — 최대속도 (m/s)
   ///       xSeries/ySeries/zSeries/noiseSeries/positionSeries/speedSeries/
@@ -278,6 +289,7 @@ class MeasurementResult {
   ///       travelWindowFailure — 운행 구간을 정하지 못한 사유. 없으면 null
   ///       zJptp — 수직 가감속 구간 최대 P2P (mg). 없으면 null
   ///       zPtpPositionM — 수직 최대가 나온 위치 (m). 없으면 null
+  ///       xPtpPositionM, yPtpPositionM — 각 수평축 최대가 나온 위치 (m)
   ///       motionZones — 정속 · 가감속 구간. 없으면 null
   ///       motionZonesFailure — 그 구간을 정하지 못한 사유. 없으면 null
   ///       placement — 거치 방향 이름. 없으면 null
@@ -310,11 +322,14 @@ class MeasurementResult {
     required this.dateTime,
     this.xPtp,
     this.yPtp,
+    this.xPtpPositionM,
+    this.yPtpPositionM,
     this.zPtp,
     this.xA95,
     this.yA95,
     this.zA95,
     this.noiseMax,
+    this.noiseMaxPositionM,
     this.distance,
     this.maxSpeed,
     required this.xSeries,
@@ -345,7 +360,7 @@ class MeasurementResult {
   });
 
   /// 작성: 2026-07-04 15:04:38 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: copyWith
   /// 목적: 일부 값만 바꾼 사본을 만든다. 넘기지 않은 값은 이 결과의 값을
   ///       그대로 쓴다. 값을 null 로 되돌리는 데는 쓸 수 없다 — null 을
@@ -373,11 +388,14 @@ class MeasurementResult {
     DateTime? dateTime,
     double? xPtp,
     double? yPtp,
+    double? xPtpPositionM,
+    double? yPtpPositionM,
     double? zPtp,
     double? xA95,
     double? yA95,
     double? zA95,
     double? noiseMax,
+    double? noiseMaxPositionM,
     double? distance,
     double? maxSpeed,
     List<double>? xSeries,
@@ -427,11 +445,14 @@ class MeasurementResult {
       dateTime: dateTime ?? this.dateTime,
       xPtp: xPtp ?? this.xPtp,
       yPtp: yPtp ?? this.yPtp,
+      xPtpPositionM: xPtpPositionM ?? this.xPtpPositionM,
+      yPtpPositionM: yPtpPositionM ?? this.yPtpPositionM,
       zPtp: zPtp ?? this.zPtp,
       xA95: xA95 ?? this.xA95,
       yA95: yA95 ?? this.yA95,
       zA95: zA95 ?? this.zA95,
       noiseMax: noiseMax ?? this.noiseMax,
+      noiseMaxPositionM: noiseMaxPositionM ?? this.noiseMaxPositionM,
       distance: distance ?? this.distance,
       maxSpeed: maxSpeed ?? this.maxSpeed,
       xSeries: xSeries ?? this.xSeries,
@@ -463,7 +484,7 @@ class MeasurementResult {
   }
 
   /// 작성: 2026-08-06 15:59:06 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: toMap
   /// 목적: 저장용 표로 바꾼다. 날짜는 ISO 8601(국제 표준 날짜 · 시각 표기)
   ///       문자열로, 재지 않은 값은 null 그대로 둔다.
@@ -496,6 +517,7 @@ class MeasurementResult {
       'yA95': yA95,
       'zA95': zA95,
       'noiseMax': noiseMax,
+      'noiseMaxPositionM': noiseMaxPositionM,
       'distance': distance,
       'maxSpeed': maxSpeed,
       'sampleRate': sampleRate,
@@ -504,6 +526,8 @@ class MeasurementResult {
       'travelWindowFailure': travelWindowFailure,
       'zJptp': zJptp,
       'zPtpPositionM': zPtpPositionM,
+      'xPtpPositionM': xPtpPositionM,
+      'yPtpPositionM': yPtpPositionM,
       'motionZones': motionZones?.toMap(),
       'motionZonesFailure': motionZonesFailure,
       'placement': placement,
@@ -527,7 +551,7 @@ class MeasurementResult {
   }
 
   /// 작성: 2026-07-04 15:52:54 · 박건준
-  /// 수정: 2026-10-23 11:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: MeasurementResult.fromMap
   /// 목적: 저장돼 있던 Map 데이터로 측정 결과를 복원한다. 예전 파일에 남은
   ///       옛 정속 구간 자리(2026-10-04 에 지운 필드) · 진단용 열쇠는 읽지
@@ -586,6 +610,7 @@ class MeasurementResult {
       yA95: (map['yA95'] as num?)?.toDouble(),
       zA95: (map['zA95'] as num?)?.toDouble(),
       noiseMax: (map['noiseMax'] as num?)?.toDouble(),
+      noiseMaxPositionM: (map['noiseMaxPositionM'] as num?)?.toDouble(),
       distance: (map['distance'] as num?)?.toDouble(),
       maxSpeed: (map['maxSpeed'] as num?)?.toDouble(),
       sampleRate: (map['sampleRate'] as num?)?.toDouble() ?? 256.0,
@@ -597,6 +622,8 @@ class MeasurementResult {
       travelWindowFailure: map['travelWindowFailure'] as String?,
       zJptp: (map['zJptp'] as num?)?.toDouble(),
       zPtpPositionM: (map['zPtpPositionM'] as num?)?.toDouble(),
+      xPtpPositionM: (map['xPtpPositionM'] as num?)?.toDouble(),
+      yPtpPositionM: (map['yPtpPositionM'] as num?)?.toDouble(),
       motionZones: map['motionZones'] is Map<String, dynamic>
           // → 로직 이동: MotionZones.fromMap()
           ? MotionZones.fromMap(map['motionZones'] as Map<String, dynamic>)

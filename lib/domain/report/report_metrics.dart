@@ -151,9 +151,10 @@ class ReportMetric {
 }
 
 /// 작성: 2026-09-15 21:14:33 · 박건준
-/// 수정: 2026-10-28 15:25:15 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: ReportMetrics
-/// 목적: 측정 결과 하나에서 Performance Metrics 표 열 행을 만든다.
+/// 목적: 측정 결과에서 평균을 포함한 계산 지표 10개를 만든다.
+///       PDF 출력은 `ReportPage1Layout.metricRows`가 선택한 최대 · 속도 · 거리 6행이다.
 ///       임계값은 여기 적지 않고 `ReportThresholds` 에서 가져온다.
 ///
 ///       지금 값이 나오는 것
@@ -165,8 +166,8 @@ class ReportMetric {
 ///           256Hz 시계열에서 낸 값이다). 수직 최대는 2026-10-21 부터
 ///           정속 구간 안 최대다
 ///
-///       Z 두 행의 판정 · 위치에 따라 설명 칸에 문구를 적는다
-///       (`remarkLines`, `_verticalRemark()`). 다른 행은 문구가 없다
+///       Z 평균은 판정 설명을 유지하고, 소음 · X · Y · Z 최대는 각각
+///       저장된 하부층 기준 위치를 설명한다(`_measurementRemark()`).
 ///
 ///       구간을 정하지 못했거나 지표를 저장하기 전의 예전 측정은 값이 빈다
 ///
@@ -233,11 +234,12 @@ class ReportMetrics {
   });
 
   /// 작성: 2026-09-15 21:14:33 · 박건준
-  /// 수정: 2026-10-28 15:25:15 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: rows
-  /// 목적: 열 행을 서식에 놓인 차례대로 돌려준다. `ReportPage1Layout.metricRows`
-  ///       와 같은 순서라, 그리는 쪽이 둘을 나란히 짝지어 쓸 수 있다.
-  /// 반환: 서식 순서대로 늘어놓은 지표 목록
+  /// 목적: 평균을 포함한 전체 계산 지표 10개를 돌려준다. 1쪽 표는
+  ///       `ReportPage1Layout.metricRows`의 6개 키를 `byKey()`로 골라 쓴다.
+  ///       화면과 차트에 쓰는 평균 계산 지표는 여기에서 삭제하지 않는다.
+  /// 반환: 평균 · 최대를 함께 담은 전체 지표 목록
   List<ReportMetric> get rows => <ReportMetric>[
     noiseAvg,
     noiseMax,
@@ -264,7 +266,7 @@ class ReportMetrics {
   }
 
   /// 작성: 2026-09-15 21:14:33 · 박건준
-  /// 수정: 2026-10-28 15:25:15 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: from
   /// 목적: 측정 결과 하나에서 표 열 행을 만든다. 값을 낼 수 있는 항목만
   ///       채우고 나머지는 비운 채로 둔다. 소음 평균은 진동 · 소음 최대와
@@ -298,18 +300,20 @@ class ReportMetrics {
           ReportThresholds.noiseAvgRedDba,
         ),
       ),
-      noiseMax: ReportMetric(
-        key: 'noise_max',
-        value: noisePeak,
-        unit: 'dBA',
-        yellowLimit: ReportThresholds.noiseMaxYellowDba,
-        redLimit: ReportThresholds.noiseMaxRedDba,
-        // → 로직 이동: ReportThresholds.judge()
-        verdict: ReportThresholds.judge(
-          noisePeak,
-          ReportThresholds.noiseMaxYellowDba,
-          ReportThresholds.noiseMaxRedDba,
+      noiseMax: _measurementRemark(
+        ReportMetric(
+          key: 'noise_max',
+          value: noisePeak,
+          unit: 'dBA',
+          yellowLimit: ReportThresholds.noiseMaxYellowDba,
+          redLimit: ReportThresholds.noiseMaxRedDba,
+          verdict: ReportThresholds.judge(
+            noisePeak,
+            ReportThresholds.noiseMaxYellowDba,
+            ReportThresholds.noiseMaxRedDba,
+          ),
         ),
+        result.noiseMaxPositionM,
       ),
       // → 로직 이동: _vibrationMetric()
       xAvg: _vibrationMetric(
@@ -320,11 +324,14 @@ class ReportMetrics {
         average: true,
       ),
       // → 로직 이동: _vibrationMetric()
-      xMax: _vibrationMetric(
-        key: 'x_max',
-        value: result.xPtp,
-        yellowLimit: ReportThresholds.horizPtpYellowMg,
-        redLimit: ReportThresholds.xPtpRedMg,
+      xMax: _measurementRemark(
+        _vibrationMetric(
+          key: 'x_max',
+          value: result.xPtp,
+          yellowLimit: ReportThresholds.horizPtpYellowMg,
+          redLimit: ReportThresholds.xPtpRedMg,
+        ),
+        result.xPtpPositionM,
       ),
       // → 로직 이동: _vibrationMetric()
       yAvg: _vibrationMetric(
@@ -335,13 +342,16 @@ class ReportMetrics {
         average: true,
       ),
       // → 로직 이동: _vibrationMetric()
-      yMax: _vibrationMetric(
-        key: 'y_max',
-        value: result.yPtp,
-        yellowLimit: ReportThresholds.horizPtpYellowMg,
-        redLimit: ReportThresholds.yPtpRedMg,
+      yMax: _measurementRemark(
+        _vibrationMetric(
+          key: 'y_max',
+          value: result.yPtp,
+          yellowLimit: ReportThresholds.horizPtpYellowMg,
+          redLimit: ReportThresholds.yPtpRedMg,
+        ),
+        result.yPtpPositionM,
       ),
-      zAvg: _verticalRemark(
+      zAvg: _measurementRemark(
         // → 로직 이동: _vibrationMetric()
         _vibrationMetric(
           key: 'z_avg',
@@ -351,8 +361,8 @@ class ReportMetrics {
           average: true,
         ),
         null,
-      ), // → 로직 이동: _verticalRemark()
-      zMax: _verticalRemark(
+      ), // → 로직 이동: _measurementRemark()
+      zMax: _measurementRemark(
         // → 로직 이동: _vibrationMetric()
         _vibrationMetric(
           key: 'z_max',
@@ -361,7 +371,7 @@ class ReportMetrics {
           redLimit: ReportThresholds.zPtpRedMg,
         ),
         result.zPtpPositionM,
-      ), // → 로직 이동: _verticalRemark()
+      ), // → 로직 이동: _measurementRemark()
       maxSpeed: ReportMetric(
         key: 'max_speed',
         value: result.maxSpeed,
@@ -408,17 +418,20 @@ class ReportMetrics {
   );
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-28 22:54:57 · 박희정
-  /// 함수: _verticalRemark
-  /// 목적: Z평균은 기존 판정으로 낮음 · 보통 · 높음 문구를 정하고, Z최대는
+  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 함수: _measurementRemark
+  /// 목적: Z평균은 기존 판정 문구를 유지하고, 소음 · X · Y · Z 최대는 각각
   ///       저장된 하부층 기준 위치를 소수 첫째 자리로 적는다. 진동값 · 단위는
   ///       설명에 반복하지 않는다. 미측정이면 문구를 붙이지 않고, 위치가 없는
   ///       결과에는 위치 정보가 없다고 적는다. 값 · 판정 · 기준치는 유지한다.
-  /// 인자: metric — 수직 행 지표
+  /// 인자: metric — 소음 또는 진동 행 지표
   ///       positionM — 최대가 나온 위치 (m, 하부층 기준). 평균 행 · 없으면 null
   /// 반환: 문구를 붙인 지표, 또는 받은 지표 그대로
   /// 근거: 인용 — 2026-10-28 사용자 지시. 중복 진동값 없이 판정 · 위치 설명
-  static ReportMetric _verticalRemark(ReportMetric metric, double? positionM) {
+  static ReportMetric _measurementRemark(
+    ReportMetric metric,
+    double? positionM,
+  ) {
     if (metric.value == null) {
       return metric;
     }
@@ -433,10 +446,12 @@ class ReportMetrics {
       if (level == null) return metric;
       lines = <String>['진동측정결과가 $level', '측정되었습니다.'];
     } else if (positionM == null || !positionM.isFinite || positionM < 0) {
-      lines = <String>['최대 진동 측정 위치 정보가', '없습니다.'];
+      final subject = metric.key == 'noise_max' ? '소음' : '진동';
+      lines = <String>['최대 $subject 측정 위치 정보가', '없습니다.'];
     } else {
+      final subject = metric.key == 'noise_max' ? '소음' : '진동';
       lines = <String>[
-        '최대진동이 하부층 정지레벨로부터',
+        '최대$subject이 하부층 정지레벨로부터',
         '${positionM.toStringAsFixed(1)}m에서 측정되었습니다.',
       ];
     }

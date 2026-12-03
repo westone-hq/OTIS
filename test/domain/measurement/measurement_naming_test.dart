@@ -26,12 +26,26 @@ MeasurementResult _result(String direction) => MeasurementResult(
 );
 
 /// 작성: 2026-10-27 13:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
-/// 목적: 측정 이름 · 산출물 파일 이름(`MeasurementNaming`)이 2026-10-27 사용자
-///       지시 형식(up · dn 맨 앞, 종류 REPORT · RAW · NOISE)인지 본다.
+/// 목적: 방향 미입력의 `measure`와 기존 `up` · `dn` 이름 규칙을 검사한다.
+///       REPORT · RAW · NOISE 파일명과 이전 고정 이름도 함께 확인한다.
 void main() {
+  test('방향 미입력은 모든 산출물에 measure를 쓰고 임의 상승으로 만들지 않는다', () {
+    for (final direction in ['', '알 수 없음']) {
+      final result = _result(direction);
+      expect(MeasurementNaming.title(result), 'measure_2025F 1234R01');
+      for (final file in MeasurementFile.values) {
+        expect(
+          MeasurementNaming.fileNameOf(result, file),
+          'measure_${file.kind}_2025F_1234R01_20261027-130000.${file.extension}',
+        );
+      }
+    }
+  });
   test('사람이 보는 이름은 방향_제번 이다', () {
     expect(MeasurementNaming.title(_result('상승')), 'up_2025F 1234R01');
+    expect(MeasurementNaming.title(_result('하부에서 상부로')), 'up_2025F 1234R01');
     expect(MeasurementNaming.title(_result('하강')), 'dn_2025F 1234R01');
     expect(
       MeasurementNaming.title(_result('상부 → 하부')),

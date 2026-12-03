@@ -10,7 +10,7 @@
     "_comment": "서식 이미지 비율 1.414007 이 A4 1.414285 와 미세하게 달라 하나의 환산 계수로는 두 축을 동시에 맞출 수 없다. 배경을 A4 전면에 늘려 깔기 때문에, 좌표도 축별 계수를 써야 배경의 늘어남과 일치한다. 단일 계수를 쓰면 페이지 아래쪽에서 0.16pt 어긋난다."
   },
   "header_logo": {
-    "asset": "otis_v_check.png",
+    "asset": "OTIS Korea FO _ V-check Logo.png",
     "mask": {
       "x": 50,
       "y": 53,
@@ -18,9 +18,9 @@
       "h": 56
     },
     "image_box": {
-      "x": 36,
+      "x": 50,
       "y": 26,
-      "w": 320,
+      "w": 296,
       "h": 108
     },
     "divider": {
@@ -29,7 +29,7 @@
       "w": 4,
       "h": 42
     },
-    "_comment": "2026-10-28 사용자 지시로 로고를 이전 출력의 가로·세로 두 배로 확대한다. 옛 구분선은 덮고 x350에 다시 그리며, 제번은 x378로 옮긴다. 하단 로고는 같은 원본을 footer_logo 영역에 따로 그린다."
+    "_comment": "2026-12-02 신규 OTIS Korea FO 로고로 교체한다. 원본 비율을 유지하며 넓어진 문양이 잘리지 않게 기존 흰 덮개 안에 맞춘다. 덮개 · x350 구분선 · x378 제번과 다른 배치는 유지한다. 하단도 같은 신규 원본을 사용한다."
   },
   "colors": {
     "navy": "#0D2B52",
@@ -81,60 +81,6 @@
         "_src": "원본 x752-898, y28-38"
       },
       {
-        "key": "product",
-        "x": 1340,
-        "y": 219,
-        "size": 26,
-        "align": "left",
-        "weight": "regular",
-        "color": "white"
-      },
-      {
-        "key": "load",
-        "x": 1340,
-        "y": 260,
-        "size": 26,
-        "align": "left",
-        "weight": "regular",
-        "color": "white"
-      },
-      {
-        "key": "standard",
-        "x": 1340,
-        "y": 300,
-        "size": 26,
-        "align": "left",
-        "weight": "regular",
-        "color": "white"
-      },
-      {
-        "key": "test_type",
-        "x": 1340,
-        "y": 342,
-        "size": 26,
-        "align": "left",
-        "weight": "regular",
-        "color": "white"
-      },
-      {
-        "key": "direction",
-        "x": 1340,
-        "y": 382,
-        "size": 26,
-        "align": "left",
-        "weight": "regular",
-        "color": "white"
-      },
-      {
-        "key": "floors",
-        "x": 1340,
-        "y": 424,
-        "size": 26,
-        "align": "left",
-        "weight": "regular",
-        "color": "white"
-      },
-      {
         "key": "building_name",
         "x": 53,
         "y": 661,
@@ -143,20 +89,10 @@
         "weight": "regular",
         "color": "text",
         "_src": "원본 H6N1AP65 1쪽 300dpi: 라벨 아래, 라벨과 같은 왼쪽 끝, 골드 밴드 위 (2026-10-12)"
-      },
-      {
-        "key": "address",
-        "x": 1057,
-        "y": 643,
-        "size": 28,
-        "align": "left",
-        "weight": "regular",
-        "color": "text",
-        "_src": "원본 H6N1AP65 1쪽 300dpi: '주소:' 라벨과 같은 줄, 라벨 바로 뒤 (2026-10-12)"
       }
     ],
     "metrics_table": {
-      "_comment": "행 y 는 텍스트 수직 중심. 열 행을 108픽셀 간격으로 놓고, 측정값 다음에 설명 열을 따로 둔다.",
+      "_comment": "2026-12-02: 평균 4행은 표시에서 제외. 표 제목·열 위치·108px 행 높이는 유지하고 6행 아래는 여백으로 남긴다.",
       "dot": {
         "cx": 243,
         "diameter": 30
@@ -172,26 +108,10 @@
       },
       "rows": [
         {
-          "key": "noise_avg",
-          "label": "소음, 평균",
-          "description": "평균 소음 측정 수치",
-          "y": 999,
-          "judge": true,
-          "has_label": true
-        },
-        {
           "key": "noise_max",
           "label": "소음, 최대",
           "description": "최대 소음 측정 수치",
-          "y": 1107,
-          "judge": true,
-          "has_label": true
-        },
-        {
-          "key": "x_avg",
-          "label": "X진동 평균",
-          "description": "평균 진동 측정 수치",
-          "y": 1215,
+          "y": 999,
           "judge": true,
           "has_label": true
         },
@@ -199,15 +119,7 @@
           "key": "x_max",
           "label": "X진동 최대",
           "description": "최대 진동 측정 수치",
-          "y": 1323,
-          "judge": true,
-          "has_label": true
-        },
-        {
-          "key": "y_avg",
-          "label": "Y진동 평균",
-          "description": "평균 진동 측정 수치",
-          "y": 1431,
+          "y": 1107,
           "judge": true,
           "has_label": true
         },
@@ -215,15 +127,7 @@
           "key": "y_max",
           "label": "Y진동 최대",
           "description": "최대 진동 측정 수치",
-          "y": 1539,
-          "judge": true,
-          "has_label": true
-        },
-        {
-          "key": "z_avg",
-          "label": "Z진동 평균",
-          "description": "평균 진동 측정 수치",
-          "y": 1647,
+          "y": 1215,
           "judge": true,
           "has_label": true
         },
@@ -231,7 +135,7 @@
           "key": "z_max",
           "label": "Z진동 최대",
           "description": "최대 진동 측정 수치",
-          "y": 1755,
+          "y": 1323,
           "judge": true,
           "has_label": true
         },
@@ -239,7 +143,7 @@
           "key": "max_speed",
           "label": "최대 속도",
           "description": "",
-          "y": 1863,
+          "y": 1431,
           "judge": false,
           "has_label": false
         },
@@ -247,7 +151,7 @@
           "key": "travel_distance",
           "label": "운행 거리",
           "description": "",
-          "y": 1971,
+          "y": 1539,
           "judge": false,
           "has_label": false
         }
@@ -312,6 +216,18 @@
       "y": 620,
       "w": 80,
       "h": 48
+    },
+    "summary_banner": {
+      "x": 0,
+      "y": 160,
+      "w": 2256,
+      "h": 415,
+      "color": "#041E41",
+      "title": "V-CHECK APP REPORT",
+      "title_x": 75,
+      "title_y": 367,
+      "title_size": 80,
+      "font": "Times-Roman"
     }
   },
   "chart_page": {
@@ -404,7 +320,7 @@
   },
   "_background_note": "background 는 파일 이름만 둔다. 놓이는 디렉터리는 구현마다 다르다 — 프로토타입은 assets/, Flutter 는 assets/report/.",
   "footer_logo": {
-    "asset": "otis_v_check.png",
+    "asset": "OTIS Korea FO _ V-check Logo.png",
     "mask": {
       "x": 12,
       "y": 3097,
@@ -412,9 +328,9 @@
       "h": 60
     },
     "image_box": {
-      "x": 0,
+      "x": 12,
       "y": 3085,
-      "w": 240,
+      "w": 213,
       "h": 80
     },
     "_comment": "왼쪽 흰 영역의 로고만 교체한다. 갈색 띠 · 사선 · 문구 · 페이지 번호는 JPEG 서식 그대로 유지한다."

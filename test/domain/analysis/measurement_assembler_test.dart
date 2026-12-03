@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vibration_checker/domain/analysis/device_response.dart';
+import 'package:vibration_checker/domain/analysis/half_cycle.dart';
 import 'package:vibration_checker/domain/analysis/measurement_assembler.dart';
 import 'package:vibration_checker/domain/analysis/ride_weighting.dart';
 import 'package:vibration_checker/domain/analysis/signal_conditioner.dart';
@@ -206,7 +207,7 @@ Map<String, dynamic> _expectedReference() =>
         as Map<String, dynamic>;
 
 /// 작성: 2026-09-15 13:08:37 · 박건준
-/// 수정: 2026-10-28 15:25:15 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: 캡처 결과를 측정 결과 모델로 바꾸는 변환을 시험한다.
 ///       - 진동 시계열과 샘플레이트가 제대로 옮겨지는지
@@ -220,8 +221,161 @@ Map<String, dynamic> _expectedReference() =>
 ///       - 실측 기준 데이터에서 파생 물리량이 프로토타입과 같은 값을
 ///         내는지
 void main() {
+  test('삭제한 현장 항목 없이도 기준 기록의 모든 계산값과 차트 시계열이 유지된다', () {
+    final before = _conditionedReference();
+    final conditioned = const SignalConditioner(
+      config: CaptureConfig(),
+    ).condition(_grid(_fixtureRows()));
+    final after = MeasurementAssembler.assemble(
+      grid: conditioned.grid,
+      site: _site.copyWith(
+        direction: '',
+        model: '',
+        load: '',
+        analysisType: '',
+      ),
+      id: 'id',
+      measuredAt: DateTime(2026, 1, 14, 11, 3, 59),
+    ).result!;
+    expect(after.direction, '');
+    expect(after.model, isNull);
+    expect(after.load, isNull);
+    expect(after.analysisType, isNull);
+    final oldMap = before.toMap();
+    final newMap = after.toMap();
+    for (final key in [
+      'direction',
+      'model',
+      'load',
+      'loadUnit',
+      'analysisType',
+    ]) {
+      oldMap.remove(key);
+      newMap.remove(key);
+    }
+    expect(newMap, oldMap, reason: '입력 항목 삭제가 실제 분석값에 영향을 주지 않는다');
+  });
   group('MeasurementAssembler.assemble', () {
     final measuredAt = DateTime(2026, 9, 15, 13, 8, 37); // 시험용 측정 시각
+
+    for (final down in [false, true]) {
+      test('소음 최대 위치는 운행 구간 안 첫 최대 시점이다 (${down ? '하강' : '상승'})', () {
+        final base = _rideWithNoise(
+          (i) => i < 200 ? 99 : (i == 2200 || i == 5200 ? 75 : 50),
+        );
+        final result = MeasurementAssembler.assemble(
+          grid: _grid([
+            for (final row in base)
+              GridSample(
+                xMg: row.xMg,
+                yMg: row.yMg,
+                zMg: row.zMg * (down ? -1 : 1),
+                noiseDba: row.noiseDba,
+              ),
+          ]),
+          site: SiteInfo(
+            jobNo: 'NOISE-POSITION',
+            siteName: '소음 위치 검증',
+            model: 'Gen2',
+            bottomFloor: '1',
+            topFloor: '8',
+            direction: down ? SiteInfo.directionDown : SiteInfo.directionUp,
+          ),
+          id: 'noise-position',
+          measuredAt: measuredAt,
+        ).result!;
+        expect(result.travelWindow!.startIndex, lessThan(2200));
+        expect(result.travelWindow!.endIndex, greaterThan(5200));
+        expect(result.noiseMax, 75);
+        expect(result.noiseMaxPositionM, result.positionSeries[2200]);
+        expect(result.noiseMaxPositionM, isNot(result.positionSeries[5200]));
+      });
+    }
+
+    test('소음을 측정하지 않았으면 최대값과 위치를 채우지 않는다', () {
+      final result = MeasurementAssembler.assemble(
+        grid: _grid(_rideWithNoise((_) => 0)),
+        site: _site,
+        id: 'no-noise',
+        measuredAt: measuredAt,
+      ).result!;
+      expect(result.noiseMax, isNull);
+      expect(result.noiseMaxPositionM, isNull);
+    });
+
+    for (final down in [false, true]) {
+      test('X·Y 최대 위치는 각 축의 최대 P2P 시점을 쓴다 (${down ? '하강' : '상승'})', () {
+        final ride = _trapezoid();
+        final rows = <GridSample>[
+          for (var i = 0; i < ride.length; i++)
+            GridSample(
+              xMg:
+                  15 *
+                  math.exp(-math.pow((i / 256 - 8) / 0.7, 2)) *
+                  math.sin(2 * math.pi * 7 * i / 256),
+              yMg:
+                  20 *
+                  math.exp(-math.pow((i / 256 - 22) / 0.7, 2)) *
+                  math.sin(2 * math.pi * 9 * i / 256),
+              zMg: ride[i].zMg * (down ? -1 : 1),
+            ),
+        ];
+        final result = MeasurementAssembler.assemble(
+          grid: _grid(rows),
+          site: SiteInfo(
+            jobNo: 'AXIS-PEAK',
+            siteName: '축별 위치 검증',
+            model: 'Gen2',
+            bottomFloor: '1',
+            topFloor: '8',
+            direction: down ? SiteInfo.directionDown : SiteInfo.directionUp,
+          ),
+          id: 'axis-position',
+          measuredAt: measuredAt,
+        ).result!;
+        final window = result.travelWindow!;
+        for (final entry in [
+          (result.xSeries, result.xPtp, result.xPtpPositionM),
+          (result.ySeries, result.yPtp, result.yPtpPositionM),
+        ]) {
+          final peak = HalfCycle.maximum(
+            entry.$1,
+            start: window.startIndex,
+            end: window.endIndex,
+          )!;
+          final index =
+              entry.$1[peak.firstIndex].abs() >=
+                  entry.$1[peak.secondIndex].abs()
+              ? peak.firstIndex
+              : peak.secondIndex;
+          expect(entry.$2, peak.value);
+          expect(entry.$3, result.positionSeries[index]);
+          expect(entry.$3, inInclusiveRange(0.0, result.distance!));
+        }
+        expect(
+          (result.xPtpPositionM! - result.yPtpPositionM!).abs(),
+          greaterThan(10),
+        );
+        if (down) {
+          expect(result.xPtpPositionM!, greaterThan(result.yPtpPositionM!));
+        } else {
+          expect(result.xPtpPositionM!, lessThan(result.yPtpPositionM!));
+        }
+      });
+    }
+
+    test('최대진동을 계산할 수 없는 기록에 위치를 채우지 않는다', () {
+      final result = MeasurementAssembler.assemble(
+        grid: _grid(_shortRows),
+        site: _site,
+        id: 'no-peak',
+        measuredAt: measuredAt,
+      ).result!;
+      expect(result.xPtp, isNull);
+      expect(result.yPtp, isNull);
+      expect(result.xPtpPositionM, isNull);
+      expect(result.yPtpPositionM, isNull);
+    });
 
     test('격자 행을 가중해 시계열로 싣고 현장 정보를 옮긴다', () {
       // 최소 16행이면 가중을 걸 수 있는 길이라 시계열은 격자 값에 가중을

@@ -1,15 +1,16 @@
 import 'package:vibration_checker/domain/report/report_layout.dart';
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
-/// 수정: 2026-10-28 16:41:21 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: ReportPage1Layout
-/// 목적: 리포트 1쪽의 자리들을 담는다. 머리말 11칸, Performance Metrics
-///       표 10행이 있다. 좌표 단위는 서식 이미지 픽셀이고 원점은
+/// 목적: 리포트 1쪽의 자리들을 담는다. 보고서 제목 · 머리말 4칸, Performance Metrics
+///       표 6행이 있다. 좌표 단위는 서식 이미지 픽셀이고 원점은
 ///       좌상단이다. 폐지한 분석 자료의 제목 · 표는 본문과 함께 덮고
-///       지표 표 아래는 여백으로 남긴다.
+///       지표 표 아래는 여백으로 남긴다. 제품 · 하중 · 해석 종류 · 방향 ·
+///       층 정보 좌표는 이전 변환 호환용이며 현재 `fields`에는 포함하지 않는다.
 class ReportPage1Layout {
   /// 작성: 2026-09-15 19:43:50 · 박건준
-  /// 수정: 2026-10-22 11:10:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: background
   /// 목적: 서식 배경 이미지 자산 경로. 정본이 가진 파일 이름 앞에 자산
   ///       디렉터리를 붙인 것이다. 2026-10-22 이미지에서 예전 값을 붓으로
@@ -18,6 +19,22 @@ class ReportPage1Layout {
   ///       바꿔(연결 성분) 표 줄무늬(E6E9EE · FAF6ED)와 그 안의 얼룩은 그대로다
   ///       — 줄무늬 안 얼룩을 흰색으로 바꾸면 오히려 흰 점이 생긴다.
   static const String background = '${ReportLayout.assetDirectory}tem_1.jpg';
+
+  /// 사진 · 옛 제목 · 제품 등 여섯 항목을 대체하는 남색 제목 영역.
+  /// 기존 사진 띠와 같은 범위이며 위쪽 로고와 아래 건물명 띠는 유지한다.
+  static const LayoutPlotBox summaryBannerBox = LayoutPlotBox(
+    x: 0,
+    y: 160,
+    width: ReportLayout.pageWidthPx,
+    height: 415,
+  );
+
+  /// 사용자 제공 수정 후 화면과 같은 남색과 흰색 영문 세리프 제목.
+  static const int summaryBannerColor = 0x041E41;
+  static const String summaryTitle = 'V-CHECK APP REPORT';
+  static const int summaryTitleX = 75;
+  static const int summaryTitleY = 367;
+  static const int summaryTitleSize = 80;
 
   /// 측정 식별자 (제번). 확대 로고 오른쪽 구분선 뒤에 놓는다
   static const LayoutField measurementId = LayoutField(
@@ -107,12 +124,10 @@ class ReportPage1Layout {
   );
 
   /// 작성: 2026-09-15 19:43:50 · 박건준
-  /// 수정: 2026-10-11 19:15:25 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: testType
-  /// 목적: 측정 종류. 홈 화면에서 고른 해석 종류 문구 그대로다. 값이 없는
-  ///       예전 결과는 기본값 "층간 시험".
-  /// 근거: 인용 — 원본 TUNE 리포트 H6N1AP65.pdf(저장소 밖 보관, 실제
-  ///       현장 리포트) 1쪽 머리말 "층간 시험"
+  /// 목적: 이전 해석 종류 표시 칸의 호환 좌표. 현재 PDF 출력 목록에서는 제외한다.
+  ///       `ReportPage1Renderer.headerValues()`의 이전 값 변환에만 의미가 남는다.
   static const LayoutField testType = LayoutField(
     key: 'test_type',
     x: 1340,
@@ -260,21 +275,16 @@ class ReportPage1Layout {
   }
 
   /// 작성: 2026-09-15 19:43:50 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: fields
-  /// 목적: 머리말 11칸을 이름으로 찾아 쓸 수 있게 모아 둔 것. 낱개 상수와
-  ///       같은 값이며, 전부 훑어야 할 때 쓴다.
+  /// 목적: 실제 PDF에 표시하는 머리말 4칸. 제품 · 하중 · 품질성능기준 ·
+  ///       측정 종류 · 운전 방향 · 층 정보는 2026-12-02 제목 띠에서 제외했다.
+  ///       현장정보와 저장 데이터는 그대로 두고 출력 대상에서만 뺀다.
   static const List<LayoutField> fields = <LayoutField>[
     measurementId,
     engineerName,
     datetime,
-    product,
-    load,
-    standard,
-    testType,
-    direction,
-    floors,
     buildingName,
-    address,
   ];
 
   /// 작성: 2026-10-28 15:25:15 · 박희정
@@ -369,11 +379,10 @@ class ReportPage1Layout {
   static const int eraseRedHeight = 46;
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-28 16:19:26 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: remarkX
-  /// 목적: 황색 · 적색 행의 OTIS 문구(`ReportMetric.remarkLines`)를 쓰기
-  ///       시작하는 가로 좌표 (픽셀). 측정값을 가리지 않도록 설명 열에 둔다.
-  /// 근거: 인용 — 2026-10-28 사용자 지시로 측정값 뒤에 설명 열을 놓는다
+  /// 목적: 소음 · X · Y · Z 최대 위치 설명을 쓰기 시작하는 가로 좌표(픽셀).
+  ///       측정값과 기준치를 가리지 않도록 별도 설명 열에 둔다.
   static const int remarkX = colDescriptionX;
 
   /// 문구를 쓸 설명 칸만 덮을 네모의 왼쪽 끝 (픽셀)
@@ -401,7 +410,7 @@ class ReportPage1Layout {
   static const int remarkSize = 28;
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-22 11:10:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: remarkLineGap
   /// 목적: 문구 두 줄의 세로 간격 (픽셀). 행 가운데에서 위아래로 반씩
   ///       띄운다. 두 줄(±18 + 글자 반 높이 14)이 덮개 높이(±43) 안이다.
@@ -411,61 +420,46 @@ class ReportPage1Layout {
   static const int noiseAvgY = 999;
 
   /// 최대 소음 행의 세로 좌표 (픽셀)
-  static const int noiseMaxY = 1107;
+  static const int noiseMaxY = 999;
 
   /// X 평균 · 최대 행의 세로 좌표 (픽셀)
   static const int xAvgY = 1215;
-  static const int xMaxY = 1323;
+  static const int xMaxY = 1107;
 
   /// Y 평균 · 최대 행의 세로 좌표 (픽셀)
   static const int yAvgY = 1431;
-  static const int yMaxY = 1539;
+  static const int yMaxY = 1215;
 
   /// Z 평균 · 최대 행의 세로 좌표 (픽셀)
   static const int zAvgY = 1647;
-  static const int zMaxY = 1755;
+  static const int zMaxY = 1323;
 
   /// 작성: 2026-09-15 19:43:50 · 박건준
-  /// 수정: 2026-10-28 15:25:15 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: maxSpeedY
   /// 목적: 최대 속도 행의 세로 좌표 (픽셀).
-  /// 근거: 인용 — 2026-10-28 사용자 지시로 축별 여섯 행 뒤에 놓는다
-  static const int maxSpeedY = 1863;
+  /// 근거: 인용 — 2026-12-02 평균 4행을 제외한 최대 4행 뒤에 놓는다.
+  static const int maxSpeedY = 1431;
 
   /// 작성: 2026-09-15 19:43:50 · 박건준
-  /// 수정: 2026-10-28 15:25:15 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: travelDistanceY
   /// 목적: 운행 거리 행의 세로 좌표 (픽셀).
-  /// 근거: 인용 — 2026-10-28 사용자 지시로 열 번째 행에 놓고 행 높이를 맞춘다
-  static const int travelDistanceY = 1971;
+  /// 근거: 인용 — 2026-12-02 여섯 번째 행에 놓고 기존 행 높이를 유지한다.
+  static const int travelDistanceY = 1539;
 
   /// 작성: 2026-09-15 19:43:50 · 박건준
-  /// 수정: 2026-10-28 15:25:15 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: metricRows
-  /// 목적: Performance Metrics 표 열 행의 이름 · 설명 · 자리를 묶는다.
-  ///       배경에 옛 수직 · 수평 이름이 남지 않게 본문을 코드로 다시 그린다.
+  /// 목적: 표시할 최대 지표 · 속도 · 거리 6행만 묶는다. 평균 지표는
+  ///       계산과 차트에 유지하되 1쪽 표에서만 제외한다. 표 제목 · 열 ·
+  ///       행 높이는 유지하고 줄어든 아래쪽은 여백으로 남긴다.
   static const List<LayoutMetricRow> metricRows = <LayoutMetricRow>[
-    LayoutMetricRow(
-      key: 'noise_avg',
-      label: '소음, 평균',
-      description: '평균 소음 측정 수치',
-      y: noiseAvgY,
-      judge: true,
-      hasLabel: true,
-    ),
     LayoutMetricRow(
       key: 'noise_max',
       label: '소음, 최대',
       description: '최대 소음 측정 수치',
       y: noiseMaxY,
-      judge: true,
-      hasLabel: true,
-    ),
-    LayoutMetricRow(
-      key: 'x_avg',
-      label: 'X진동 평균',
-      description: '평균 진동 측정 수치',
-      y: xAvgY,
       judge: true,
       hasLabel: true,
     ),
@@ -478,26 +472,10 @@ class ReportPage1Layout {
       hasLabel: true,
     ),
     LayoutMetricRow(
-      key: 'y_avg',
-      label: 'Y진동 평균',
-      description: '평균 진동 측정 수치',
-      y: yAvgY,
-      judge: true,
-      hasLabel: true,
-    ),
-    LayoutMetricRow(
       key: 'y_max',
       label: 'Y진동 최대',
       description: '최대 진동 측정 수치',
       y: yMaxY,
-      judge: true,
-      hasLabel: true,
-    ),
-    LayoutMetricRow(
-      key: 'z_avg',
-      label: 'Z진동 평균',
-      description: '평균 진동 측정 수치',
-      y: zAvgY,
       judge: true,
       hasLabel: true,
     ),

@@ -2,7 +2,7 @@ import 'package:vibration_checker/domain/measurement/measurement_naming.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 
 /// 작성: 2026-10-23 00:20:00 · 박건준
-/// 수정: 2026-10-27 13:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: MailComposer
 /// 목적: 리포트 메일의 제목 · 본문 · 첨부 이름을 만든다. 파일을 찾거나
 ///       복사하지 않는 순수 계산이라, 문구를 화면 없이 시험할 수 있다.
@@ -58,18 +58,16 @@ abstract final class MailComposer {
   }
 
   /// 작성: 2026-10-23 00:20:00 · 박건준
-  /// 수정: 2026-10-27 13:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: subject
-  /// 목적: 메일 제목을 만든다. 운전 방향(`up` · `dn`)으로 같은 제번의 상승 ·
-  ///       하강 메일을 가른다. 측정 날짜는 넣지 않는다.
+  /// 목적: 앱 이름과 제번으로 메일 제목을 만든다. 방향 · 중립 접두부와
+  ///       측정 날짜는 넣지 않는다.
   /// 인자: result — 보낼 측정 결과
-  /// 반환: "TUNE Summary Report-dn-제번"
-  /// 근거: 인용 — 2026-10-27 사용자 지시 "TUNE Summary Report-dn-제번 형식",
-  ///       "측정 날짜 빼"
+  /// 반환: "V-check Summary Report-제번"
+  /// 근거: 인용 — 2026-12-03 사용자 지시 "메일 제목 뒤 -up/-dn 꼬리 삭제",
+  ///       "앱 안 Tune 문구를 V-check으로 변경".
   static String subject(MeasurementResult result) =>
-      // → 로직 이동: MeasurementNaming.directionTag()
-      'TUNE Summary Report-${MeasurementNaming.directionTag(result.direction)}'
-      '-${result.jobNo}';
+      'V-check Summary Report-${result.jobNo}';
 
   /// 작성: 2026-10-18 09:41:12 · 박건준
   /// 수정: 2026-10-23 00:20:00 · 박건준

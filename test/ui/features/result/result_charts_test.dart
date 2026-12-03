@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
+import 'package:vibration_checker/domain/report/chart_axes.dart';
+import 'package:vibration_checker/domain/report/chart_peak_annotation.dart';
 import 'package:vibration_checker/ui/features/result/result_charts.dart';
 
 import '../../../support/reference_records.dart';
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 변수: _titles
 /// 목적: 결과 화면 그래프 카드 제목과 차례.
 const List<String> _titles = <String>[
-  'X축 진동 [mg]',
-  'Y축 진동 [mg]',
-  'Z축 진동 [mg]',
+  'X축 진동 [milli-G]',
+  'Y축 진동 [milli-G]',
+  'Z축 진동 [milli-G]',
   '소음 [dBA]',
+  '속도 [m/s] · vel',
+  '거리 [m] · pos',
 ];
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
@@ -39,11 +44,41 @@ Future<void> _pump(WidgetTester tester, MeasurementResult result) async {
 }
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
-/// 목적: 결과 화면 그래프가 실측 기록의 네 파형을 오류 없이 그리고, 파형이
-///       없는 측정은 빈 틀 대신 글로 알리는지 시험한다.
+/// 목적: 진동 세 축 · 소음 · 속도 · 위치 여섯 그래프와 빈 파형 안내를 검사한다.
+///       다른 결과로 바뀌면 Peak 값 · 위치 · 접근성 문구도 갱신되는지 확인한다.
 void main() {
-  testWidgets('실측 기록은 진동 세 축 · 소음 네 장을 그린다', (tester) async {
+  testWidgets('다른 측정 결과로 바뀌면 Peak 숫자와 거리도 해당 기록으로 갱신된다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final first = assembleRecord(rideReferencePath).result!;
+      final second = first.copyWith(xPtp: 13.2, xPtpPositionM: 21.6);
+      final firstLabel = ChartPeakAnnotation.forAxis(
+        ReportChartAxes.x,
+        first,
+      ).single.label;
+      await _pump(tester, first);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(firstLabel))),
+        findsOneWidget,
+      );
+      await _pump(tester, second);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(firstLabel))),
+        findsNothing,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'ptp 13\.2milli-G, 21\.6m')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('실측 기록은 진동 세 축 · 소음 · 속도 · 위치 여섯 장을 그린다', (tester) async {
     final result = assembleRecord(rideReferencePath).result!; // 실측 결과
     await _pump(tester, result);
 
@@ -51,8 +86,8 @@ void main() {
       expect(find.text(title), findsOneWidget, reason: title);
     }
     expect(find.text('기록된 파형이 없습니다'), findsNothing);
-    expect(find.text('가로: 시간 [s] · 빨간 점: 정속 구간 최대 두 지점'), findsOneWidget);
-    expect(find.text('가로: 시간 [s] · 빨간 점: 운행 구간 소음 최대'), findsOneWidget);
+    expect(find.text('가로: 시간 [s] · ptp: 정속 최대 · Jptp: 가감속 최대'), findsOneWidget);
+    expect(find.text('가로: 시간 [s] · 최대 소음 · 하부층 기준 위치'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: '그리다 실패하지 않는다');
   });
 
@@ -79,7 +114,7 @@ void main() {
     for (final title in _titles) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
-    expect(find.text('기록된 파형이 없습니다'), findsNWidgets(4));
+    expect(find.text('기록된 파형이 없습니다'), findsNWidgets(6));
     expect(find.textContaining('가로: 시간'), findsNothing);
   });
 }
