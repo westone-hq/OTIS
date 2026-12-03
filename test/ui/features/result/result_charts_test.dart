@@ -44,11 +44,24 @@ Future<void> _pump(WidgetTester tester, MeasurementResult result) async {
 }
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-03 16:13:22 · Codex
 /// 함수: main
 /// 목적: 진동 세 축 · 소음 · 속도 · 위치 여섯 그래프와 빈 파형 안내를 검사한다.
 ///       다른 결과로 바뀌면 Peak 값 · 위치 · 접근성 문구도 갱신되는지 확인한다.
 void main() {
+  testWidgets('모든 소음 표본이 미측정이면 빈 그래프 대신 기록 없음 안내를 표시한다', (tester) async {
+    final reference = assembleRecord(rideReferencePath).result!; // 실측 기준 결과
+    final map = reference.toMap(); // 실제 마이크 미허용 결과처럼 만든다.
+    map['noiseSeries'] = List<double>.filled(reference.noiseSeries.length, 0);
+    map['noiseMax'] = null;
+    final result = MeasurementResult.fromMap(map); // 마이크 미허용을 재현한 결과
+    await _pump(tester, result);
+    expect(find.text('기록된 파형이 없습니다'), findsOneWidget);
+    expect(find.text('가로: 시간 [s] · 최대 소음 · 하부층 기준 위치'), findsNothing);
+    expect(find.text('속도 [m/s] · vel'), findsOneWidget);
+    expect(find.text('거리 [m] · pos'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('다른 측정 결과로 바뀌면 Peak 숫자와 거리도 해당 기록으로 갱신된다', (tester) async {
     final semantics = tester.ensureSemantics();
     try {

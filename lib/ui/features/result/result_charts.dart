@@ -110,7 +110,7 @@ const List<_ChartEntry> _entries = <_ChartEntry>[
 ];
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-03 16:13:22 · Codex
 /// 클래스: ResultCharts
 /// 목적: 그래프 보기 화면에 PDF 2 · 3쪽과 같은 시계열 · 세로축
 ///       범위(`ChartScale`) · 가로축 눈금(`ReportChartRenderer.timeWindow()`)
@@ -145,10 +145,10 @@ class ResultCharts extends StatelessWidget {
   }
 
   /// 작성: 2026-10-27 10:00:00 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-03 16:13:22 · Codex
   /// 함수: _buildCard
   /// 목적: 그래프 하나를 카드로 만든다. 제목 → 그림 → 빨간 점 · 가로축
-  ///       설명 순서다. 시계열이 비었으면(마이크 권한이 없던 측정의 소음 등)
+  ///       설명 순서다. 시계열이 비었거나 소음 표본이 전부 미측정(0)이면
   ///       그림 대신 그렇다고 적는다 — 빈 틀만 그리면 고장으로 보인다.
   ///       눈금 숫자는 캡션 크기에 둘레 글자의 글꼴을 이어받는다 — 그림
   ///       안 글자는 `Text` 와 달리 둘레 글꼴을 스스로 따르지 않는다.
@@ -158,6 +158,10 @@ class ResultCharts extends StatelessWidget {
   Widget _buildCard(BuildContext context, _ChartEntry entry) {
     // → 로직 이동: ReportChartAxes.seriesOf()
     final values = ReportChartAxes.seriesOf(entry.spec, result); // 그릴 값
+    final hasWaveform =
+        values.isNotEmpty &&
+        (!entry.spec.scale.ignoreZeros || values.any((value) => value != 0));
+    // 소음 0은 미측정 표시다. 전부 0이면 비어 있는 시계열과 같이 안내한다.
     final labelStyle = DefaultTextStyle.of(
       context,
     ).style.merge(AppText.caption); // 눈금 숫자 글자 모양
@@ -173,7 +177,7 @@ class ResultCharts extends StatelessWidget {
         children: [
           Text(entry.title, style: AppText.bodyBold),
           const SizedBox(height: AppDims.gap),
-          if (values.isEmpty)
+          if (!hasWaveform)
             Text('기록된 파형이 없습니다', style: AppText.caption)
           else ...[
             SizedBox(
