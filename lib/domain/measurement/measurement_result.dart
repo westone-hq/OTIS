@@ -7,11 +7,13 @@ import 'package:vibration_checker/domain/config/capture_config.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
 
 /// 작성: 2026-07-03 15:21:58 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-06 19:04:54 · Codex
 /// 클래스: MeasurementResult
 /// 목적: 측정 한 건을 리포트 · 목록 · 메일이 읽는 형태로 담는다.
 ///       `MeasurementAssembler` 가 격자 환산 결과에서 만들고,
 ///       `MeasurementRepository` 가 JSON 파일로 저장 · 복원한다.
+///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
+/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
 class MeasurementResult {
   /// 결과 식별자
   final String id;
@@ -34,6 +36,9 @@ class MeasurementResult {
 
   /// 기존 기록의 운전 방향. 방향을 받지 않는 신규 기록은 빈 문자열.
   final String direction;
+
+  /// 새 기록의 접두어 없는 이름 규칙. 필드가 없는 과거 기록은 false다.
+  final bool prefixFreeNames;
 
   /// 엘리베이터 기종 ("Gen2", "기타" 등). null 이면 입력되지 않았다
   final String? model;
@@ -252,9 +257,10 @@ class MeasurementResult {
   final String? baselineSource;
 
   /// 작성: 2026-07-03 15:21:58 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: MeasurementResult
   /// 목적: 측정 결과 값들을 그대로 담는 생성자.
+  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
   /// 인자: id — 결과 식별자
   ///       jobNo — 제번
   ///       siteName — 현장명
@@ -262,6 +268,7 @@ class MeasurementResult {
   ///       bottomFloor — 최하층
   ///       topFloor — 최상층
   ///       direction — 방향
+  ///       prefixFreeNames — 새 기록의 접두어 없는 규칙 여부
   ///       model — 엘리베이터 기종. 입력되지 않았으면 null
   ///       load — 하중 (입력 숫자, 단위는 loadUnit). 예전 측정이면 null
   ///       loadUnit — 하중 단위. 예전 측정이면 null
@@ -301,6 +308,7 @@ class MeasurementResult {
   ///       stopMarginSec — 운행 끝부터 기록 끝까지 (초). 없으면 null
   ///       zJptpClippedAtEnd — Jptp 넓힘이 기록 끝에 막혔는지. 없으면 null
   ///       baselineSource — 기준선 출처 이름. 없으면 null
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   const MeasurementResult({
     required this.id,
     required this.jobNo,
@@ -309,6 +317,7 @@ class MeasurementResult {
     required this.bottomFloor,
     required this.topFloor,
     required this.direction,
+    this.prefixFreeNames = false,
     this.model,
     this.load,
     this.loadUnit,
@@ -360,13 +369,15 @@ class MeasurementResult {
   });
 
   /// 작성: 2026-07-04 15:04:38 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: copyWith
   /// 목적: 일부 값만 바꾼 사본을 만든다. 넘기지 않은 값은 이 결과의 값을
   ///       그대로 쓴다. 값을 null 로 되돌리는 데는 쓸 수 없다 — null 을
   ///       넘기면 "바꾸지 않음"으로 읽힌다.
+  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
   /// 인자: 생성자 `MeasurementResult` 와 같다. 모두 생략할 수 있다
   /// 반환: 새 측정 결과
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   MeasurementResult copyWith({
     String? id,
     String? jobNo,
@@ -375,6 +386,7 @@ class MeasurementResult {
     int? bottomFloor,
     int? topFloor,
     String? direction,
+    bool? prefixFreeNames,
     String? model,
     double? load,
     String? loadUnit,
@@ -432,6 +444,7 @@ class MeasurementResult {
       bottomFloor: bottomFloor ?? this.bottomFloor,
       topFloor: topFloor ?? this.topFloor,
       direction: direction ?? this.direction,
+      prefixFreeNames: prefixFreeNames ?? this.prefixFreeNames,
       model: model ?? this.model,
       load: load ?? this.load,
       loadUnit: loadUnit ?? this.loadUnit,
@@ -484,12 +497,14 @@ class MeasurementResult {
   }
 
   /// 작성: 2026-08-06 15:59:06 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: toMap
   /// 목적: 저장용 표로 바꾼다. 날짜는 ISO 8601(국제 표준 날짜 · 시각 표기)
   ///       문자열로, 재지 않은 값은 null 그대로 둔다.
   ///       `MeasurementResult.fromMap` 이 이 표를 되읽는다.
+  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
   /// 반환: 필드 이름을 열쇠로 하는 표
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -499,6 +514,7 @@ class MeasurementResult {
       'bottomFloor': bottomFloor,
       'topFloor': topFloor,
       'direction': direction,
+      if (prefixFreeNames) 'prefixFreeNames': true,
       'model': model,
       'load': load,
       'loadUnit': loadUnit,
@@ -551,7 +567,7 @@ class MeasurementResult {
   }
 
   /// 작성: 2026-07-04 15:52:54 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: MeasurementResult.fromMap
   /// 목적: 저장돼 있던 Map 데이터로 측정 결과를 복원한다. 예전 파일에 남은
   ///       옛 정속 구간 자리(2026-10-04 에 지운 필드) · 진단용 열쇠는 읽지
@@ -574,9 +590,11 @@ class MeasurementResult {
   ///       측정 일시는 채우지 않는다 — 없거나 읽을 수 없으면 "지금" 으로
   ///       대신하지 않고 실패를 올린다. 대신 넣으면 예전 결과가 방금 잰
   ///       것처럼 보이고 목록 차례도 틀어진다(관통 원칙 1 · 4).
+  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
   /// 인자: map — 저장돼 있던 Map 데이터
   /// 반환: 복원된 측정 결과. 측정 일시가 없거나 읽을 수 없으면
   ///       `FormatException`
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   factory MeasurementResult.fromMap(Map<String, dynamic> map) {
     List<double> toDoubleList(dynamic list) {
       if (list == null) return [];
@@ -591,6 +609,7 @@ class MeasurementResult {
       bottomFloor: map['bottomFloor'] as int? ?? 1,
       topFloor: map['topFloor'] as int? ?? 1,
       direction: map['direction'] as String? ?? '',
+      prefixFreeNames: map['prefixFreeNames'] as bool? ?? false,
       model: map['model'] as String?,
       load: (map['load'] as num?)?.toDouble(),
       loadUnit: map['loadUnit'] as String?,

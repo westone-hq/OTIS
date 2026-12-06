@@ -154,7 +154,7 @@ class ReportChartPageRenderer {
   }
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
-  /// 수정: 2026-10-28 17:16:58 · 박희정
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: draw
   /// 목적: 차트 쪽 한 장을 문서에 더한다. 순서대로 그린다.
   ///       1. 서식 이미지를 깔고 상단 · 하단 로고만 새 원본으로 덮는다
@@ -164,9 +164,11 @@ class ReportChartPageRenderer {
   ///       시계열이 빈 축도 축 틀까지는 그려진다. 마이크 권한이 없어
   ///       소음이 0 으로만 들어온 측정이 그렇다. 그때도 자리를 비우지
   ///       않는 것이 맞다 — 비우면 서식이 바뀐 것처럼 보인다.
+  ///       3쪽에만 공통 peak 세로선과 운동 지표 주석을 더한다. 2쪽은 유지한다.
   /// 인자: result — 값을 가져올 측정 결과
   ///       plan — 그릴 쪽의 번호와 놓을 축 넷
   /// 반환: 문서에 더해진 차트 쪽
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   PdfPage draw({
     required MeasurementResult result,
     required ReportChartPagePlan plan,
@@ -226,6 +228,15 @@ class ReportChartPageRenderer {
         spec: plan.axes[index],
         box: ReportChartPageLayout.slots[index],
         result: result,
+      );
+    }
+    if (plan.pageNumber == 3) {
+      // → 로직 이동: ReportChartRenderer.drawMotionAnnotations()
+      chartRenderer.drawMotionAnnotations(
+        canvas,
+        result: result,
+        axes: plan.axes,
+        boxes: ReportChartPageLayout.slots,
       );
     }
     return page;

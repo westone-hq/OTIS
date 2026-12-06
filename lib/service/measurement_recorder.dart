@@ -266,7 +266,7 @@ class MeasurementRecorder {
   static const int _minimumSamples = 2;
 
   /// 작성: 2026-10-04 13:29:41 · 박건준
-  /// 수정: 2026-10-23 00:50:00 · 박건준
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: record
   /// 목적: 측정 한 건을 저장한다. 순서대로 진행한다.
   ///       1. 현장 정보와 표본 수를 확인한다. 모자라면 파일을 만들기
@@ -305,6 +305,7 @@ class MeasurementRecorder {
   ///          개를 넘으면 오래된 것부터 지운다(`pruneOldest()`). 실패해도
   ///          이번 측정은 이미 저장됐으므로 멈추지 않는다 — 다음 측정
   ///          때 다시 정리한다
+  ///       새 RAW · NOISE 이름과 저장 결과에 접두어 없는 규칙을 함께 적용한다.
   /// 인자: resampler — 수집한 이벤트가 쌓인 환산기
   ///       site — 이번 측정의 현장 정보. 없으면 null
   ///       nativeRecordPath — 안드로이드가 저장한 원본 경로, 없으면 null
@@ -320,6 +321,7 @@ class MeasurementRecorder {
   ///       모르면 null(보정 없음)
   /// 반환: 저장 결과. 파일을 쓰다 난 예외는 `RecordFailure.ioError` 로
   ///       바꿔 돌려준다
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   static Future<RecordOutcome> record({
     required GridResampler resampler,
     required SiteInfo? site,
@@ -371,6 +373,7 @@ class MeasurementRecorder {
         // → 로직 이동: MeasurementNaming.fileName()
         fileName: MeasurementNaming.fileName(
           MeasurementFile.noise,
+          prefixFreeNames: true,
           direction: site.direction,
           jobNo: site.jobNo,
           id: id,
@@ -388,10 +391,11 @@ class MeasurementRecorder {
       // → 로직 이동: MeasurementNaming.fileName()
       final valueName = MeasurementNaming.fileName(
         MeasurementFile.raw,
+        prefixFreeNames: true,
         direction: site.direction,
         jobNo: site.jobNo,
         id: id,
-      ); // 측정값 파일 이름 (up_RAW_제번_측정ID.txt)
+      ); // 측정값 파일 이름 (RAW_제번_측정ID.txt)
       final valuePath = '${jobDir.path}/$valueName'; // 측정값 파일
       // → 로직 이동: EvimpWriter.write()
       await EvimpWriter.write(valuePath, grid);
@@ -462,6 +466,7 @@ class MeasurementRecorder {
       // → 로직 이동: MeasurementRepository.save()
       await repo.save(
         assembled.result!.copyWith(
+          prefixFreeNames: true,
           placement: placement?.placement.name,
           placementGravityZMg: placement?.gravityZMg,
           baselineSource: conditioned.baselineSource?.name,

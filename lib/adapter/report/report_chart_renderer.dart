@@ -10,6 +10,8 @@ import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/chart_axes.dart';
 import 'package:vibration_checker/domain/report/chart_scale.dart';
 import 'package:vibration_checker/domain/report/chart_series.dart';
+import 'package:vibration_checker/domain/report/motion_annotation_layout.dart';
+import 'package:vibration_checker/domain/report/motion_chart_annotation.dart';
 import 'package:vibration_checker/domain/report/report_layout.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
@@ -262,6 +264,173 @@ class ReportChartRenderer {
   ///       labelFont — 표시점 옆 값에 쓸 글꼴. 안 주면 `font`
   const ReportChartRenderer({required this.font, PdfFont? labelFont})
     : labelFont = labelFont ?? font;
+
+  /// 작성: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-06 19:38:45 · Codex
+  /// 함수: drawMotionAnnotations
+  /// 목적: 3쪽 pos · vel · acc를 같은 peak 시각의 빨간 세로선으로 잇는다.
+  ///       기존 2쪽 점 · 라벨 스타일을 쓰며 실제 곡선 · 다른 라벨을 피한다.
+  ///       위치 · 속도가 없는 과거 기록은 있는 정보만 표시한다. jerk와 2쪽은
+  ///       이 함수를 부르지 않는다. 하강 total은 점 · 연결선 없이 오른쪽 위에
+  ///       먼저 배치하고 다른 라벨이 피한다. 상승은 기존 배치를 유지한다.
+  /// 인자: canvas — 그리기 도구, result — 저장된 측정 결과
+  ///       axes, boxes — 3쪽의 축과 각각의 서식 자리
+  /// 반환: 라벨의 축 · 문구 · 영역 · 연결점 또는 요약 배치 기준점(포인트)
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 하강 total 분리 요청.
+  List<({String axis, String text, MotionRect box, MotionPoint anchor})>
+  drawMotionAnnotations(
+    PdfGraphics canvas, {
+    required MeasurementResult result,
+    required List<ChartAxisSpec> axes,
+    required List<LayoutPlotBox> boxes,
+  }) {
+    // → 로직 이동: MotionChartAnnotation.from()
+    final annotation = MotionChartAnnotation.from(result); // 저장값으로 만든 주석
+    final drawn =
+        <({String axis, String text, MotionRect box, MotionPoint anchor})>[];
+    // → 로직 이동: timeWindow()
+    final time = timeWindow(
+      ReportChartAxes.longestSeriesLength(result),
+      result.sampleRate,
+    ); // 기존 여덟 차트와 같은 가로축
+    final frames = <String, _ChartFrame>{}; // 그려진 축과 같은 범위 · 자리
+    for (var i = 0; i < axes.length; i++) {
+      if (!['pos', 'vel', 'acc'].contains(axes[i].key)) continue;
+      final box = boxes[i]; // 해당 그래프의 서식 좌표
+      // → 로직 이동: ReportChartAxes.seriesOf()
+      final values = ReportChartAxes.seriesOf(axes[i], result);
+      frames[axes[i].key] = _ChartFrame(
+        left: ReportLayout.xToPoints(box.x),
+        right: ReportLayout.xToPoints(box.x + box.width),
+        top: ReportLayout.yToPoints(box.y),
+        bottom: ReportLayout.yToPoints(box.y + box.height),
+        range: axes[i].rangeFor(values),
+        timeSpanSec: time.span,
+        timeStartSec: time.start,
+      );
+    }
+    final peakTime = annotation.peakTimeSec; // 공통 세로선 시각 (초)
+    double? guideX; // 빨간 세로선의 PDF 가로 좌표
+    if (peakTime != null &&
+        frames.containsKey('pos') &&
+        frames.containsKey('acc')) {
+      guideX = frames['acc']!.xOfTime(peakTime);
+      canvas
+        ..saveContext()
+        ..setStrokeColor(reportPdfColor(ReportColors.chartMarker))
+        ..setLineWidth(guideLineWidth)
+        ..setLineDashPattern()
+        ..drawLine(guideX, frames['pos']!.top, guideX, frames['acc']!.bottom)
+        ..strokePath()
+        ..restoreContext();
+    }
+    for (var i = 0; i < axes.length; i++) {
+      final spec = axes[i]; // 현재 그릴 축
+      final frame = frames[spec.key]; // 운동 세 축만 처리한다
+      if (frame == null) continue;
+      final labels = annotation.labels[spec.key] ?? const <MotionChartLabel>[];
+      if (labels.isEmpty) continue;
+      // → 로직 이동: ReportChartAxes.seriesOf()
+      final values = ReportChartAxes.seriesOf(spec, result); // 부호를 유지한 원본
+      final anchors = <MotionPoint>[
+        for (final label in labels)
+          (
+            x: frame.xOfTime(label.index / result.sampleRate),
+            y: frame.yOfValue(values[label.index]),
+          ),
+      ]; // 라벨을 옮겨도 연결점은 실제 곡선 위에 둔다
+      const ring = markerRadius + markerRingWidth; // 표시점 외곽 (포인트)
+      final occupied = <MotionRect>[
+        for (var j = 0; j < anchors.length; j++)
+          if (!labels[j].isFloating)
+            (
+              left: anchors[j].x - ring,
+              bottom: anchors[j].y - ring,
+              width: ring * 2,
+              height: ring * 2,
+            ),
+      ]; // 모든 표시점과 앞서 그린 라벨을 피한다
+      // → 로직 이동: reduceSeries()
+      final curve = <MotionPoint>[
+        for (final p in reduceSeries(values, columns: boxes[i].width))
+          (
+            x: frame.xOfTime(p.index / result.sampleRate),
+            y: frame.yOfValue(p.value),
+          ),
+      ]; // 실제로 그린 파형의 모든 선분
+      final bounds = (
+        left: frame.left + labelInset,
+        bottom: frame.bottom + labelInset,
+        width: frame.right - frame.left - 2 * labelInset,
+        height: frame.top - frame.bottom - 2 * labelInset,
+      ); // 라벨 허용 범위
+      final order = <int>[
+        for (var j = 0; j < labels.length; j++)
+          if (labels[j].isFloating) j,
+        for (var j = 0; j < labels.length; j++)
+          if (!labels[j].isFloating) j,
+      ]; // 고정 요약 자리를 먼저 확보한다. 상승의 기존 순서는 같다
+      for (final j in order) {
+        final label = labels[j]; // 그릴 문구와 원본 첨자
+        final anchor = label.isFloating
+            ? (x: bounds.left + bounds.width, y: bounds.bottom + bounds.height)
+            : anchors[j]; // 하강 total은 실제 곡선과 분리한 요약 기준점
+        MotionRect? box; // 빈 곳을 찾은 라벨 자리
+        var size = markerLabelSize; // 기본은 2쪽과 같은 글자 크기
+        for (final scale in [1.0, 0.85, 0.7]) {
+          size = markerLabelSize * scale;
+          // → 로직 이동: MotionAnnotationLayout.place()
+          box = MotionAnnotationLayout.place(
+            bounds: bounds,
+            width: _widthOf(label.text, size, labelFont) + 2 * labelPadding,
+            height: size + 2 * labelPadding,
+            anchor: anchor,
+            occupied: occupied,
+            curve: curve,
+            guideX: guideX,
+            gap: labelGap,
+          );
+          if (box != null) break;
+        }
+        if (box == null) continue;
+        canvas
+          ..setStrokeColor(reportPdfColor(ReportColors.chartMarker))
+          ..setLineWidth(labelBorderWidth);
+        if (!label.isFloating) {
+          canvas
+            ..drawLine(
+              anchor.x,
+              anchor.y,
+              anchor.x.clamp(box.left, box.left + box.width).toDouble(),
+              anchor.y.clamp(box.bottom, box.bottom + box.height).toDouble(),
+            )
+            ..strokePath();
+        }
+        canvas
+          ..setFillColor(PdfColors.white)
+          ..drawRect(box.left, box.bottom, box.width, box.height)
+          ..fillAndStrokePath();
+        // → 로직 이동: _drawText()
+        _drawText(
+          canvas,
+          text: label.text,
+          size: size,
+          x: box.left + labelPadding,
+          centerY: box.bottom + box.height / 2,
+          color: ReportColors.chartMarker,
+          font: labelFont,
+        );
+        occupied.add(box);
+        drawn.add((axis: spec.key, text: label.text, box: box, anchor: anchor));
+      }
+      for (var j = 0; j < anchors.length; j++) {
+        if (labels[j].isFloating) continue;
+        // → 로직 이동: _drawMarker()
+        _drawMarker(canvas, anchors[j].x, anchors[j].y);
+      }
+    }
+    return drawn;
+  }
 
   /// 작성: 2026-09-17 10:05:00 · 박건준
   /// 수정: 2026-10-23 11:00:00 · 박건준

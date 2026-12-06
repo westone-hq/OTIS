@@ -99,11 +99,13 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-06 19:04:54 · Codex
 /// 함수: main
 /// 목적: 아홉 지표 · 기준 초과 표시 · 결과 비교 · 그래프 이동을 검사한다.
 ///       신규 기록은 중립 측정 구간으로, 기존 방향 기록은 출발 → 도착으로 표시한다.
 ///       재실행은 방향을 묻거나 과거 하중을 요구하지 않고 남은 현장 정보로 시작한다.
+///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
+/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -362,6 +364,27 @@ void main() {
     expect(find.text('measure_J-1 · 현장'), findsOneWidget);
     expect(find.text('측정 구간 · B2층 ~ 8층'), findsOneWidget);
     expect(find.textContaining('→'), findsNothing);
+  });
+
+  testWidgets('새 기록은 결과 · 그래프 화면에서 measure 접두어를 표시하지 않는다', (tester) async {
+    await tester.runAsync(
+      () => MeasurementRepository.instance.save(
+        _result(
+          '20260114-110359',
+          DateTime(2026, 1, 14),
+          20,
+        ).copyWith(direction: '', prefixFreeNames: true),
+      ),
+    );
+    for (final screen in <Widget>[
+      const ResultScreen(id: '20260114-110359'),
+      const ResultChartsScreen(id: '20260114-110359'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: screen));
+      await _settle(tester);
+      expect(find.text('J-1 · 현장'), findsOneWidget);
+      expect(find.textContaining('measure_J-1'), findsNothing);
+    }
   });
 
   testWidgets('필수 항목이 빠진 예전 결과는 재실행하지 않고 홈 입력을 안내한다', (tester) async {

@@ -113,9 +113,12 @@ Widget _app() {
 late GoRouter _router;
 
 /// 작성: 2026-10-04 18:38:14 · 박건준
+/// 수정: 2026-12-06 19:04:54 · Codex
 /// 함수: main
 /// 목적: 저장 결과 목록이 최근 것부터 보이고, 누르면 결과 화면이 열리고,
 ///       삭제되는지, 읽지 못한 결과가 그 한 건만 따로 보이는지 시험한다.
+///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
+/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -143,6 +146,31 @@ void main() {
     expect(newer.dy, lessThan(older.dy));
     expect(find.text('초과'), findsNWidgets(2), reason: 'Z 32mg 은 30mg 초과');
     expect(find.textContaining('Z 최대 32.0mg 초과'), findsNWidgets(2));
+  });
+
+  testWidgets('새 이름과 과거 이름을 섞어도 일시순 정렬 · 결과 열기가 유지된다', (tester) async {
+    await tester.runAsync(
+      () => MeasurementRepository.instance.save(
+        _result(
+          '20260115-090000',
+          'J-FRESH',
+          DateTime(2026, 1, 15),
+        ).copyWith(direction: '', prefixFreeNames: true),
+      ),
+    );
+    await tester.pumpWidget(_app());
+    await _settle(tester);
+    expect(find.text('J-FRESH · 현장'), findsOneWidget);
+    expect(find.text('measure_J-FRESH · 현장'), findsNothing);
+    expect(find.text('up_J-OLD · 현장'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('J-FRESH · 현장')).dy,
+      lessThan(tester.getTopLeft(find.text('up_J-NEW · 현장')).dy),
+    );
+    await tester.tap(find.text('J-FRESH · 현장'));
+    await _settle(tester);
+    expect(find.byType(ResultScreen), findsOneWidget);
+    expect(find.text('J-FRESH · 현장'), findsOneWidget);
   });
 
   testWidgets('측정 일시가 깨진 결과는 그 한 건만 "읽을 수 없는 결과" 로 보인다', (tester) async {
