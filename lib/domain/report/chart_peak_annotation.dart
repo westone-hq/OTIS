@@ -1,12 +1,15 @@
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/chart_axes.dart';
+import 'package:vibration_checker/domain/report/chart_position_label.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 
 /// 작성: 2026-12-03 14:34:12 · Codex
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-07 10:46:00 · Codex
 /// 클래스: ChartPeakAnnotation
 /// 목적: PDF와 같은 지표 · 표시점 · 저장 위치로 앱 그래프 주석을 만든다.
 ///       위치가 없는 옛 기록에서 시계열로 위치를 새로 추정하지 않는다.
+///       위치 문구는 PDF 3쪽과 같은 `pos` 표기 함수를 사용한다.
+/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
 class ChartPeakAnnotation {
   /// 표시할 최대값. 진동은 milli-G, 소음은 dBA다.
   final double value;
@@ -42,12 +45,14 @@ class ChartPeakAnnotation {
   });
 
   /// 작성: 2026-12-03 14:34:12 · Codex
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-07 10:46:00 · Codex
   /// 함수: forAxis
   /// 목적: 기존 PDF 표시점 선택 함수를 사용해 최대값 주석을 만든다.
   ///       측정값이나 표시점이 없으면 주석도 만들지 않는다.
+  ///       최대값의 저장 위치에만 공통 `pos` 문구를 붙이며 Jptp는 유지한다.
   /// 인자: spec — 그래프 축, result — 저장된 측정 결과
   /// 반환: 최대 주석과 Z의 Jptp 주석. 속도 · 위치 축은 빈 목록이다.
+  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
   static List<ChartPeakAnnotation> forAxis(
     ChartAxisSpec spec,
     MeasurementResult result,
@@ -97,6 +102,10 @@ class ChartPeakAnnotation {
         final text = spec.key == 'noise'
             ? '최대 ${value.toStringAsFixed(1)}dBA'
             : 'ptp ${value.toStringAsFixed(1)}milli-G'; // PDF와 같은 한 자리 반올림
+        // → 로직 이동: ChartPositionLabel.format()
+        final positionText = position == null
+            ? ''
+            : ', ${ChartPositionLabel.format(position)}'; // 결측이면 값만 표시
         annotations.add(
           ChartPeakAnnotation._(
             value: value,
@@ -104,8 +113,7 @@ class ChartPeakAnnotation {
             indices: List.unmodifiable(indices),
             anchorIndex: pair?.high ?? noiseIndex,
             isTransient: false,
-            label:
-                '$text${position == null ? '' : ', ${position.toStringAsFixed(1)}m'}',
+            label: '$text$positionText',
           ),
         );
       }

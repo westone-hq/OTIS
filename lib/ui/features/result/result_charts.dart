@@ -145,16 +145,18 @@ class ResultCharts extends StatelessWidget {
   }
 
   /// 작성: 2026-10-27 10:00:00 · 박건준
-  /// 수정: 2026-12-03 16:13:22 · Codex
+  /// 수정: 2026-12-07 11:00:00 · Codex
   /// 함수: _buildCard
   /// 목적: 그래프 하나를 카드로 만든다. 제목 → 그림 → 빨간 점 · 가로축
   ///       설명 순서다. 시계열이 비었거나 소음 표본이 전부 미측정(0)이면
   ///       그림 대신 그렇다고 적는다 — 빈 틀만 그리면 고장으로 보인다.
   ///       눈금 숫자는 캡션 크기에 둘레 글자의 글꼴을 이어받는다 — 그림
   ///       안 글자는 `Text` 와 달리 둘레 글꼴을 스스로 따르지 않는다.
+  ///       확대 · 줄바꿈한 실제 주석 높이까지 확보해 Jptp도 빠뜨리지 않는다.
   /// 인자: context — 이 위젯이 어디에 놓이는지 알려주는 값
   ///       entry — 그래프 정의
   /// 반환: 그래프 카드 위젯
+  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
   Widget _buildCard(BuildContext context, _ChartEntry entry) {
     // → 로직 이동: ReportChartAxes.seriesOf()
     final values = ReportChartAxes.seriesOf(entry.spec, result); // 그릴 값
@@ -180,24 +182,34 @@ class ResultCharts extends StatelessWidget {
           if (!hasWaveform)
             Text('기록된 파형이 없습니다', style: AppText.caption)
           else ...[
-            SizedBox(
-              height: _ChartSize.height * math.max(1.0, scale),
-              width: double.infinity,
-              child: Semantics(
-                label:
-                    '${entry.title}, ${annotations.map((a) => a.label).join(', ')}',
-                child: CustomPaint(
-                  // → 로직 이동: _ResultChartPainter.paint()
-                  painter: _ResultChartPainter(
-                    spec: entry.spec,
-                    values: values,
-                    result: result,
-                    labelStyle: labelStyle,
-                    textScaler: textScaler,
-                    annotations: annotations,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final painter = _ResultChartPainter(
+                  spec: entry.spec,
+                  values: values,
+                  result: result,
+                  labelStyle: labelStyle,
+                  textScaler: textScaler,
+                  annotations: annotations,
+                ); // 그림과 높이 계산이 같은 글자 · 축을 사용한다
+                // → 로직 이동: _ResultChartPainter.requiredHeight()
+                final height = math.max(
+                  _ChartSize.height * math.max(1.0, scale),
+                  painter.requiredHeight(constraints.maxWidth),
+                ); // 일반 크기는 유지하고 공간 부족일 때만 늘린다 (dp)
+                return SizedBox(
+                  height: height,
+                  width: double.infinity,
+                  child: Semantics(
+                    label:
+                        '${entry.title}, ${annotations.map((a) => a.label).join(', ')}',
+                    child: CustomPaint(
+                      // → 로직 이동: _ResultChartPainter.paint()
+                      painter: painter,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
             const SizedBox(height: AppDims.gap),
             Text('가로: 시간 [s] · ${entry.markerNote}', style: AppText.caption),
@@ -211,11 +223,12 @@ class ResultCharts extends StatelessWidget {
 }
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-07 11:00:00 · Codex
 /// 클래스: _ResultChartPainter
 /// 목적: 그래프 한 장을 그린다. 축 범위 · 눈금 · 시계열 줄이기 · 표시점
 ///       자리는 모두 리포트와 같은 함수에서 받고, 여기서는 화면 좌표로 옮겨
-///       긋기만 한다.
+///       그린다. 실제 글자 크기로 주석 높이를 확보하고 파형을 피하는 자리를 찾는다.
+/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
 class _ResultChartPainter extends CustomPainter {
   /// 그릴 축의 사양
   final ChartAxisSpec spec;
@@ -251,8 +264,65 @@ class _ResultChartPainter extends CustomPainter {
     required this.annotations,
   }) : assert(values.isNotEmpty, '빈 시계열은 카드가 글로 대신한다');
 
+  /// 작성: 2026-12-07 11:00:00 · Codex
+  /// 함수: requiredHeight
+  /// 목적: 실제 눈금 폭과 확대 글꼴로 주석을 재서 누락 없는 그림 높이를 정한다.
+  /// 인자: width — 카드 안에서 그림에 주어진 가로 폭 (dp)
+  /// 반환: 모든 주석 · 눈금 · 표시점의 여백을 확보할 높이 (dp)
+  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+  double requiredHeight(double width) {
+    if (annotations.isEmpty) return 0;
+    var widest = 0.0; // 실제 세로 눈금의 최대 폭 (dp)
+    // → 로직 이동: ChartAxisSpec.rangeFor()
+    final range = spec.rangeFor(values); // 파형을 그릴 때와 같은 축
+    for (final tick in range.ticks()) {
+      // → 로직 이동: ReportChartRenderer.formatTick()
+      // → 로직 이동: _label()
+      final label = _label(
+        ReportChartRenderer.formatTick(tick, range.tickStep),
+      );
+      // 그리기와 같은 글꼴 · 확대 비율의 눈금
+      widest = math.max(widest, label.width);
+      label.dispose();
+    }
+    // → 로직 이동: _label()
+    final tick = _label('0'); // 가로 눈금 한 줄의 실제 높이 (dp)
+    final tickHeight = tick.height; // 틀 위 · 아래 눈금 여백에 사용한다
+    tick.dispose();
+    final textWidth =
+        width -
+        widest -
+        _ChartSize.tickLength -
+        _ChartSize.labelGap -
+        _ChartSize.markerRadius -
+        2 * (_ChartSize.annotationInset + _ChartSize.annotationPadding);
+    // 그리기에서 틀과 상자 여백을 뺀 것과 같은 줄바꿈 폭 (dp)
+    final heights = <double>[]; // 각 주석의 실제 상자 높이 (dp)
+    for (final annotation in annotations) {
+      final label = TextPainter(
+        text: TextSpan(
+          text: annotation.label,
+          style: labelStyle.copyWith(fontWeight: FontWeight.w700),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout(maxWidth: textWidth); // 글자 크기를 줄이지 않는다
+      heights.add(label.height + 2 * _ChartSize.annotationPadding);
+      label.dispose();
+    }
+    // → 로직 이동: ChartAnnotationLayout.minimumHeight()
+    return ChartAnnotationLayout.minimumHeight(
+          heights,
+          2 * (_ChartSize.markerRadius + _ChartSize.markerRing),
+        ) +
+        tickHeight * 1.5 +
+        _ChartSize.tickLength +
+        _ChartSize.labelGap +
+        2 * _ChartSize.annotationInset;
+  }
+
   /// 작성: 2026-10-27 10:00:00 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-07 10:46:00 · Codex
   /// 함수: paint
   /// 목적: 그래프를 그린다. 순서대로 한다.
   ///       1. 세로축 범위(`ChartAxisSpec.rangeFor()`)와 가로축 창
@@ -262,8 +332,10 @@ class _ResultChartPainter extends CustomPainter {
   ///       2. 세로 눈금 라벨 폭만큼 왼쪽, 가로 눈금 라벨 높이만큼 아래를
   ///          비워 그림 틀을 정한다
   ///       3. 격자 → 파형(틀 안으로 자름) → 틀 → 눈금 → 값 주석 → 빨간 점
+  ///       주석은 실제 그린 선분을 피하며 미측정 구간 사이를 잇지 않는다.
   /// 인자: canvas — 그리기 도구
   ///       size — 그림 자리 크기 (dp)
+  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
   @override
   void paint(Canvas canvas, Size size) {
     // → 로직 이동: ChartAxisSpec.rangeFor()
@@ -410,6 +482,13 @@ class _ResultChartPainter extends CustomPainter {
         ),
     ]; // 라벨이 피할 표시점 영역
     final occupied = <Rect>[]; // 먼저 놓은 라벨 자리
+    final curves = <List<Offset>>[
+      for (final segment in segments)
+        [
+          for (final point in segment)
+            Offset(xOf(point.index / result.sampleRate), yOf(point.value)),
+        ],
+    ]; // 파형과 같은 축 · 같은 생략 규칙으로 만든 선분 (dp)
     for (final annotation in annotations) {
       // → 로직 이동: _drawAnnotation()
       _drawAnnotation(
@@ -422,6 +501,7 @@ class _ResultChartPainter extends CustomPainter {
         plot.deflate(_ChartSize.annotationInset),
         markers,
         occupied,
+        curves,
       );
     }
     for (final index in pointIndices) {
@@ -433,13 +513,15 @@ class _ResultChartPainter extends CustomPainter {
     }
   }
 
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-07 10:46:00 · Codex
   /// 함수: _drawAnnotation
   /// 목적: 줄바꿈 가능한 최대값 주석을 틀 안 빈 곳에 놓고 표시점에 연결한다.
-  ///       주석끼리 겹치지 않고 화면 끝에서 잘리지 않게 배치한다.
+  ///       `pos`로 길어진 주석도 줄바꿈하며 틀 · 다른 라벨 · 파형을 피한다.
   /// 인자: canvas — 그리기 도구, annotation — 표와 같은 값 · 위치 문구
   ///       anchor — 연결점, bounds — 주석 영역, markers — 피할 표시점들
   ///       occupied — 먼저 그린 주석 영역. 성공한 자리를 여기에 더한다.
+  ///       curves — 미측정 구간을 잇지 않은 실제 파형 선분 (dp)
+  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
   void _drawAnnotation(
     Canvas canvas,
     ChartPeakAnnotation annotation,
@@ -447,6 +529,7 @@ class _ResultChartPainter extends CustomPainter {
     Rect bounds,
     List<Rect> markers,
     List<Rect> occupied,
+    List<List<Offset>> curves,
   ) {
     final label = TextPainter(
       text: TextSpan(
@@ -471,6 +554,7 @@ class _ResultChartPainter extends CustomPainter {
       anchor: anchor,
       occupied: occupied,
       markers: markers,
+      curves: curves,
       preferBelow: annotation.isTransient,
     ); // 다른 주석 · 표시점을 피한 자리
     if (box != null) {

@@ -13,14 +13,29 @@ import '../../support/motion_report_records.dart';
 import '../../support/pdf_probe.dart';
 
 /// 작성: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-07 10:46:00 · Codex
 /// 함수: main
-/// 목적: 제품 렌더러의 실제 배치 · 세로선 · 음수 속도 연결점을 검증한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림
+/// 목적: 길어진 `pos` 라벨도 상승 · 하강 · 오른쪽 peak에서 틀과 파형을 피한다.
+///       기존 세로선과 음수 속도 연결점 · total 배치도 유지해야 한다.
+/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  for (final down in [false, true]) {
-    test('${down ? '하강' : '상승'} 실제 라벨은 틀 · 파형 · 다른 라벨과 겹치지 않는다', () async {
-      final result = motionReportRecord(downward: down);
+  for (final (down, nearEnd) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
+    test('${down ? '하강' : '상승'} · 끝 peak $nearEnd 라벨의 경계 · 파형 · 겹침', () async {
+      final base = motionReportRecord(downward: down); // 기존 가상 운행 계산
+      final result = nearEnd
+          ? base.copyWith(
+              accelSeries: [
+                for (var i = 0; i < base.accelSeries.length; i++)
+                  i == base.accelSeries.length - 1 ? -1.0 : 0.0,
+              ],
+            )
+          : base; // 배치 경계 검사만 위해 가속도 최대를 오른쪽 끝에 둔다
       final document = PdfDocument(); // 실제 PDF 문서
       final loaded = await ReportChartPageRenderer.load(document);
       final page = PdfPage(document);
@@ -42,6 +57,11 @@ void main() {
         boxes: slots,
       );
       expect(labels, hasLength(4)); // 동시 위치 · 전체 거리 · 최대속도 · peak
+      final plan = MotionChartAnnotation.from(result); // 동일 표본의 예상 문구
+      expect(
+        labels.singleWhere((l) => l.text.startsWith('pos ')).text,
+        'pos ${plan.positionAtPeak!.toStringAsFixed(1)}m',
+      );
       final time = ReportChartRenderer.timeWindow(
         ReportChartAxes.longestSeriesLength(result),
         result.sampleRate,
@@ -88,7 +108,7 @@ void main() {
           final zero = bottom + (top - bottom) * (0 - range.min) / range.span;
           expect(actual, lessThan(zero), reason: '라벨 문구는 크기, 점은 음수 곡선 위');
         }
-        if (down && axes[i].key == 'pos') {
+        if (down && !nearEnd && axes[i].key == 'pos') {
           final total = onAxis.singleWhere((l) => l.text.endsWith(' total'));
           expect(
             total.box.left + total.box.width,
@@ -100,7 +120,6 @@ void main() {
           );
         }
       }
-      final plan = MotionChartAnnotation.from(result);
       final x =
           ReportLayout.xToPoints(slots[0].x) +
           ReportLayout.lengthToPoints(slots[0].width) *

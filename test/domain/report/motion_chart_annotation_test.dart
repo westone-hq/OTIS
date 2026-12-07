@@ -6,9 +6,10 @@ import 'package:vibration_checker/domain/report/report_metrics.dart';
 import '../../support/motion_report_records.dart';
 
 /// 작성: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-07 10:46:00 · Codex
 /// 함수: main
-/// 목적: peak 시각과 동시 위치 · 저장된 표 지표를 분리해 검증한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림
+/// 목적: 교점의 `pos` 이름과 기존 peak 시각 · total · max 표기를 검증한다.
+/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
 void main() {
   final base = motionReportRecord(); // 기존 계산기로 만든 가상 운행
   test('acc 음수 절댓값 최대 · 공통 시간 · 같은 표본의 위치를 쓴다', () {
@@ -22,7 +23,7 @@ void main() {
     expect(plan.accelerationIndex, 2);
     expect(plan.peakTimeSec, 1);
     expect(plan.positionAtPeak, 2.3);
-    expect(plan.labels['pos']!.first.text, '2.3m');
+    expect(plan.labels['pos']!.first.text, 'pos 2.3m');
     expect(plan.labels['acc']!.single.text, 'peak');
     expect(plan.labels['vel']!.single.index, 2);
   });

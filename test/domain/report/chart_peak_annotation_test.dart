@@ -21,9 +21,11 @@ MeasurementResult _without(MeasurementResult result, Iterable<String> keys) {
 }
 
 /// 작성: 2026-12-03 14:37:08 · Codex
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-07 10:46:00 · Codex
 /// 함수: main
 /// 목적: 표와 앱의 Peak 값 · 위치 일치, 결측 호환, Jptp 구분을 검사한다.
+///       앱 위치의 `pos` 이름과 1쪽 거리 문장의 기존 표기를 구분한다.
+/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
 void main() {
   final reference = assembleRecord(
     rideReferencePath,
@@ -62,7 +64,7 @@ void main() {
       );
       expect(
         annotation.label,
-        endsWith(', ${annotation.positionM!.toStringAsFixed(1)}m'),
+        endsWith(', pos ${annotation.positionM!.toStringAsFixed(1)}m'),
       );
       final values = ReportChartAxes.seriesOf(axes[i], result); // 현재 축의 원본 시계열
       expect(
@@ -140,7 +142,7 @@ void main() {
         reference.copyWith(xPtpPositionM: position),
       ).single; // 현재 축의 최대값 · 위치 주석
       expect(annotation.positionM, position == 0 ? 0 : null);
-      expect(annotation.label.endsWith(', 0.0m'), position == 0);
+      expect(annotation.label.endsWith(', pos 0.0m'), position == 0);
     }
   });
 
@@ -163,7 +165,7 @@ void main() {
       result,
     ).single; // 현재 축의 최대값 · 위치 주석
     expect(annotation.indices, [window.startIndex + 5]);
-    expect(annotation.label, '최대 70.0dBA, 0.0m');
+    expect(annotation.label, '최대 70.0dBA, pos 0.0m');
   });
 
   test('미측정 소음과 값 없는 진동에는 임의 Peak 점이나 값을 만들지 않는다', () {
