@@ -1,19 +1,29 @@
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vibration_checker/domain/report/motion_annotation_layout.dart';
+import 'package:vibration_checker/domain/report/report_layout.dart';
 import 'package:vibration_checker/ui/features/result/chart_annotation_layout.dart';
 
-import '../../../screenshots/shot_harness.dart';
-
 /// 작성: 2026-12-03 14:37:09 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-07 13:55:45 · Codex
 /// 함수: main
 /// 목적: 좁은 틀 · 큰 글자의 긴 위치 주석과 Z 두 주석의 분리를 검사한다.
 ///       오른쪽 peak에서도 파형 선분을 피하는지 확인한다.
+///       실제 본문 글꼴만 앱 자산에서 읽어 SDK 아이콘 캐시에 의존하지 않는다.
 /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+///       측정 — 2026-12-07 Ubuntu Actions의 Material 아이콘 폰트 캐시 부재로
+///       `loadShotFonts()`를 부른 준비 단계가 실패했다(실행 47752095808).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(loadShotFonts); // 실제 한글 글꼴의 줄바꿈 크기로 배치한다
+  setUpAll(() async {
+    final loader = FontLoader('Roboto')
+      ..addFont(rootBundle.load(ReportLayout.regularFontAsset))
+      ..addFont(rootBundle.load(ReportLayout.boldFontAsset));
+    // 실제 한글 글꼴의 줄바꿈 크기는 유지하며 사용하지 않는 아이콘은 읽지 않는다
+    // → 로직 이동: FontLoader.load()
+    await loader.load();
+  });
   test('3배 글자 · 좁은 실제 그림 폭에서도 높이를 늘려 두 라벨을 모두 놓는다', () {
     final heights = <double>[]; // 폭 100dp로 줄바꿈한 실제 라벨 상자 높이
     for (final text in ['ptp 648.9milli-G, pos 0.9m', 'Jptp 648.9milli-G']) {
