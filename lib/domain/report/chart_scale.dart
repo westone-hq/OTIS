@@ -115,7 +115,7 @@ class ChartAxisRange {
 enum ChartScaleKind { symmetric, free, padded, paddedSymmetric }
 
 /// 작성: 2026-10-10 11:38:05 · 박건준
-/// 수정: 2026-10-23 14:00:00 · 박건준
+/// 수정: 2026-12-03 16:13:22 · Codex
 /// 클래스: ChartScale
 /// 목적: 차트 하나의 세로축 범위를 데이터에 맞춰 정하는 규칙. 순서대로
 ///       정한다.
@@ -207,7 +207,7 @@ class ChartScale {
   });
 
   /// 작성: 2026-10-10 11:38:05 · 박건준
-  /// 수정: 2026-10-23 12:30:00 · 박건준
+  /// 수정: 2026-12-03 16:13:22 · Codex
   /// 함수: rangeFor
   /// 목적: 그릴 값에 맞는 세로축 범위를 정한다. 순서는 클래스 주석과 같다.
   ///       `padded` 축은 최소 범위와 견주지 않고 데이터로만 정한다
@@ -216,6 +216,7 @@ class ChartScale {
   ///       절댓값으로 같은 규칙을 쓰되, 그 절댓값이 `minimumPeak` 보다 작으면
   ///       `minimumPeak` 로 본다 — 거의 움직이지 않은 기록의 틀이 너무 좁아
   ///       눈금 라벨이 같은 숫자로 겹치지 않게 한다.
+  ///       속도 · 위치가 일정하면 기본 범위와 그 값을 함께 포함해 폭을 만든다.
   /// 인자: values — 그릴 값 목록. 단위는 그 축의 단위를 따른다
   /// 반환: 모든 값이 들어가는 범위. 값이 없으면 최소 범위
   ChartAxisRange rangeFor(List<double> values) {
@@ -237,9 +238,14 @@ class ChartScale {
     }
     if (kind == ChartScaleKind.padded) {
       // → 로직 이동: _paddedRange()
-      return high > low
-          ? _paddedRange(low, high)
-          : _paddedRange(minimum.min, minimum.max);
+      if (high > low) return _paddedRange(low, high);
+      // 일정한 음수 속도 · 큰 위치도 축 안에 둔다. 최소 범위 안의 상수와
+      // 0만 있는 정지 기록은 기존 최소 범위 · 여유를 그대로 유지한다.
+      // → 로직 이동: _paddedRange()
+      return _paddedRange(
+        math.min(low, minimum.min),
+        math.max(high, minimum.max),
+      );
     }
 
     // → 로직 이동: _paddedBounds()

@@ -5,7 +5,7 @@ import 'package:vibration_checker/ui/core/theme.dart';
 import 'package:vibration_checker/ui/features/home/widgets/field_error.dart';
 
 /// 작성: 2026-08-17 12:40:41 · 박건준
-/// 수정: 2026-10-27 11:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: FloorFields
 /// 목적: 최하층 · 최상층 입력 필드 2개를 나란히 둔다. 두 칸이 오류 상자
 ///       하나를 함께 쓴다.
@@ -75,7 +75,7 @@ class FloorFields extends StatelessWidget {
   ];
 
   /// 작성: 2026-08-17 12:40:41 · 박건준
-  /// 수정: 2026-10-27 11:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: build
   /// 목적: 라벨 → 최하층 · 최상층 한 줄 → 지하층 안내 → (오류 박스) 를
   ///       세로로 놓는다.
@@ -86,7 +86,7 @@ class FloorFields extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('측정 구간 (최하층 / 최상층)', style: AppText.bodyBold),
+          Text('측정 구간* (최하층 / 최상층)', style: AppText.bodyBold),
           const SizedBox(height: AppDims.gap),
           Row(
             children: [

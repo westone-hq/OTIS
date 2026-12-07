@@ -59,7 +59,7 @@ class MeasurementAssembleResult {
 }
 
 /// 작성: 2026-09-15 13:08:37 · 박건준
-/// 수정: 2026-10-22 22:40:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: MeasurementAssembler
 /// 목적: 격자(일정한 시간 간격으로 줄 세운 표의 각 행) 환산 결과와 현장
 ///       정보를 리포트가 쓰는 측정 결과 모델로 바꾼다. 진동 시계열은
@@ -118,7 +118,7 @@ class MeasurementAssembleResult {
 ///       없게 된다.
 class MeasurementAssembler {
   /// 작성: 2026-09-15 13:08:37 · 박건준
-  /// 수정: 2026-10-27 11:00:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: assemble
   /// 목적: 격자 환산 결과 한 건을 측정 결과 모델 한 건으로 바꾼다.
   ///       - 환산이 실패했으면 바꾸지 않고 그 사유를 그대로 올린다.
@@ -162,6 +162,12 @@ class MeasurementAssembler {
   ///       - 소음 시계열을 격자에서 그대로 옮기고, 운행 구간 안 0 이 아닌
   ///         표본의 최대를 `noiseMax` 에 담는다. 쓸 표본이 하나도 없으면 null 로
   ///         둔다. 자세한 까닭은 클래스 주석의 소음 계약을 본다
+  ///       - 수평 최대는 기존 반주기 P2P 쌍에서 절댓값이 큰 봉우리의 위치를
+  ///         `xPtpPositionM` · `yPtpPositionM`에 저장한다. 동률은 앞 봉우리다.
+  ///         수직 최대 위치는 기존 정속 구간 계산을 유지한다.
+  ///       - 소음 최대 위치는 운행 구간 안 첫 최대 표본의 `positionSeries` 값을
+  ///         `noiseMaxPositionM`에 저장한다. 대응 위치가 없으면 null이다.
+  ///         최대값 · 운행 구간을 다시 정하거나 다른 축 위치를 대입하지 않는다.
   /// 인자: grid — 격자 환산 결과
   ///       site — 홈 화면에서 입력받은 현장 정보
   ///       id — 이 측정의 식별자. 저장 파일명과 같은 시각 문자열을 쓴다
@@ -286,9 +292,12 @@ class MeasurementAssembler {
     final start = window?.startIndex ?? 0; // 구간 첫 첨자
     final end = window?.endIndex ?? 0; // 구간 끝 첨자 (포함)
     // → 로직 이동: HalfCycle.maximum()
-    double? maxOf(List<double> series) => window == null
+    HalfCyclePeakToPeak? peakOf(List<double> series) => window == null
         ? null
-        : HalfCycle.maximum(series, start: start, end: end)?.value;
+        : HalfCycle.maximum(series, start: start, end: end);
+    // 최대값과 위치는 반드시 같은 반주기 쌍에서 구한다.
+    final xPeak = peakOf(xWeighted); // X축의 기존 최대 반주기 쌍
+    final yPeak = peakOf(yWeighted); // Y축의 기존 최대 반주기 쌍
     // → 로직 이동: HalfCycle.a95()
     double? a95Of(List<double> series) =>
         window == null ? null : HalfCycle.a95(series, start: start, end: end);
@@ -316,6 +325,11 @@ class MeasurementAssembler {
         : _peakIgnoringZeros(
             noiseSeries.sublist(start, end + 1),
           ); // 구간 소음 최대 (dBA). 쓸 표본이 없으면 null
+    // 기존 최대값과 운행 구간을 그대로 사용한다. 같은 값이 여러 번
+    // 나오면 구간 안 첫 시점을 고르며, 구간 밖 더 큰 소음은 사용하지 않는다.
+    final noisePeakIndex = resolvedNoiseMax == null
+        ? -1
+        : noiseSeries.indexOf(resolvedNoiseMax, start);
 
     return MeasurementAssembleResult.success(
       MeasurementResult(
@@ -328,7 +342,9 @@ class MeasurementAssembler {
         model: model.isEmpty ? null : model,
         load: load,
         loadUnit: load == null ? null : SiteInfo.loadUnit,
-        analysisType: site.analysisType,
+        analysisType: site.analysisType.trim().isEmpty
+            ? null
+            : site.analysisType,
         notes: notes.isEmpty ? null : notes,
         engineerName: worker?.name,
         employeeId: worker?.employeeId,
@@ -340,12 +356,23 @@ class MeasurementAssembler {
         zSeries: zWeighted,
         noiseSeries: noiseSeries,
         noiseMax: resolvedNoiseMax,
+        noiseMaxPositionM: noisePeakIndex < start || noisePeakIndex > end
+            ? null
+            : motion.position[noisePeakIndex],
         positionSeries: motion.position,
         speedSeries: motion.speed,
         accelSeries: motion.accelChart,
         jerkSeries: motion.jerk,
-        xPtp: maxOf(xWeighted),
-        yPtp: maxOf(yWeighted),
+        xPtp: xPeak?.value,
+        yPtp: yPeak?.value,
+        xPtpPositionM: xPeak == null
+            ? null
+            // → 로직 이동: _positionAtPeak()
+            : _positionAtPeak(xPeak, xWeighted, motion.position),
+        yPtpPositionM: yPeak == null
+            ? null
+            // → 로직 이동: _positionAtPeak()
+            : _positionAtPeak(yPeak, yWeighted, motion.position),
         zPtp: steadyPeak?.value,
         zJptp: transientPeak?.value,
         zPtpPositionM: steadyPeak == null

@@ -22,16 +22,20 @@ import 'package:vibration_checker/service/mail_service.dart';
 import 'package:vibration_checker/service/measurement_recorder.dart';
 
 /// 작성: 2026-10-27 13:00:00 · 박건준
+/// 수정: 2026-12-06 19:04:54 · Codex
 /// 함수: _fileName
 /// 목적: `_site` 로 2026-01-14 11:03:59 에 잰 측정의 산출물 이름
 ///       (`MeasurementNaming.fileName()`, "up_RAW_2025F_1234R01_…").
+///       새 저장 경로에서 생성하는 접두어 없는 이름을 검사한다.
 /// 인자: file — 산출물 종류
 /// 반환: 측정 폴더 안 파일 이름
+/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
 String _fileName(MeasurementFile file) => MeasurementNaming.fileName(
   file,
   direction: _site.direction,
   jobNo: _site.jobNo,
   id: '20260114-110359',
+  prefixFreeNames: true,
 );
 
 /// 작성: 2026-10-04 13:36:00 · 박건준
@@ -221,8 +225,8 @@ void main() {
           .map((p) => p.split('/').last)
           .toList(); // 저장한 파일 이름
       expect(names, <String>[
-        'up_REPORT_2025F_1234R01_20260114-110359.pdf',
-        'up_RAW_2025F_1234R01_20260114-110359.txt',
+        'REPORT_2025F_1234R01_20260114-110359.pdf',
+        'RAW_2025F_1234R01_20260114-110359.txt',
         MeasurementRepository.metaFileName,
       ]);
       for (final path in outcome.savedPaths) {

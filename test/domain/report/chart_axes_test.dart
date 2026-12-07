@@ -89,7 +89,7 @@ MeasurementResult _result() {
 }
 
 /// 작성: 2026-09-17 10:05:00 · 박건준
-/// 수정: 2026-10-27 10:00:00 · 박건준
+/// 수정: 2026-12-03 16:13:22 · Codex
 /// 함수: main
 /// 목적: 차트 축 사양을 시험한다(렌더러 시험에서 옮겼다).
 ///       1. 축마다 세로축 범위 — 최소 범위를 지키는지, 넘치면 넓어지는지,
@@ -98,6 +98,17 @@ MeasurementResult _result() {
 ///       3. 축마다 그릴 시계열 고르기
 ///       4. 빨간 점 두 지점 고르기 — 리포트와 결과 화면이 같이 쓴다
 void main() {
+  test('일정한 속도 · 위치도 음수나 기본 범위 밖에서 축 안에 들어간다', () {
+    for (final axis in [ReportChartAxes.speed, ReportChartAxes.position]) {
+      for (final value in [-100.0, -1.2, 0.0, 0.5, 1.0, 24.0, 3000.0]) {
+        final range = axis.rangeFor(List.filled(20, value)); // 같은 값만 있는 축
+        // 폭이 0인 기록도 해당 값과 양쪽 여유를 유지해야 한다.
+        expect(range.min, lessThan(value), reason: '${axis.key}: $value');
+        expect(range.max, greaterThan(value), reason: '${axis.key}: $value');
+        expect(range.tickStep, greaterThan(0));
+      }
+    }
+  });
   group('ChartAxisSpec.rangeFor — 축마다 세로축 범위', () {
     test('데이터가 비면 최소 범위를 쓴다', () {
       final range = ReportChartAxes.position.rangeFor(const <double>[]);

@@ -14,7 +14,7 @@ import 'package:vibration_checker/domain/report/report_page1_layout.dart';
 const _layoutJsonPath = 'docs/report_layout.json';
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
-/// 수정: 2026-10-28 17:16:58 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 변수: _layoutJsonMd5
 /// 목적: 옮길 때 본 정본 기록의 md5. 정본이 바뀌면 이 값이 달라져,
 ///       사본을 함께 고쳐야 한다는 사실이 시험 실패로 드러난다.
@@ -32,7 +32,8 @@ const _layoutJsonPath = 'docs/report_layout.json';
 ///       분석 자료 표를 폐지하고 본문을 덮을 영역을 기록하며 갱신했다.
 ///       서식의 주소 제목만 지울 영역을 더하며 다시 갱신했다.
 ///       하단 로고를 덮을 흰 영역과 원본 상자를 더하며 다시 갱신했다.
-const _layoutJsonMd5 = '021d49f77af6b0da246c51bc1fb61a46';
+///       2026-12-02 OTIS Korea FO 신규 로고와 잘림을 막는 상자를 반영했다.
+const _layoutJsonMd5 = 'b03966a2db3c7dade4d000578624d759';
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
 /// 함수: _layout
@@ -72,7 +73,7 @@ void _expectField(LayoutField actual, Map<String, dynamic> expected) {
 }
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
-/// 수정: 2026-10-28 17:16:58 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: `report_layout.dart` 의 좌표가 정본 `docs/report_layout.json` 과
 ///       같은지 대조한다. 사람이 손으로 옮기는 과정에서 숫자 하나가
@@ -178,9 +179,24 @@ void main() {
       });
     });
 
-    test('1쪽 머리말 11칸이 같다', () {
+    test('1쪽 제목 띠와 표시할 머리말 4칸이 같다', () {
       final page1 = _layout()['page1'] as Map<String, dynamic>; // json 의 1쪽
       final fields = page1['fields'] as List<dynamic>; // json 의 칸 목록
+
+      final banner = page1['summary_banner'] as Map<String, dynamic>;
+      const bannerBox = ReportPage1Layout.summaryBannerBox;
+      expect(bannerBox.x, banner['x']);
+      expect(bannerBox.y, banner['y']);
+      expect(bannerBox.width, banner['w']);
+      expect(bannerBox.height, banner['h']);
+      expect(ReportPage1Layout.summaryTitle, banner['title']);
+      expect(ReportPage1Layout.summaryTitleX, banner['title_x']);
+      expect(ReportPage1Layout.summaryTitleY, banner['title_y']);
+      expect(ReportPage1Layout.summaryTitleSize, banner['title_size']);
+      expect(
+        ReportPage1Layout.summaryBannerColor,
+        int.parse((banner['color'] as String).substring(1), radix: 16),
+      );
 
       final erase =
           page1['address_label_erase_box'] as Map<String, dynamic>; // 지울 영역
@@ -196,7 +212,7 @@ void main() {
       }
     });
 
-    test('Performance Metrics 표 10행이 같다', () {
+    test('Performance Metrics 표 6행이 같다', () {
       final page1 = _layout()['page1'] as Map<String, dynamic>; // json 의 1쪽
       final table =
           page1['metrics_table'] as Map<String, dynamic>; // json 의 지표 표
@@ -271,8 +287,11 @@ void main() {
       expect(ReportPage1Layout.colRedAlign.name, align['red']);
     });
 
-    test('열 행이 본문 영역 안에 들어간다', () {
-      final rows = ReportPage1Layout.metricRows; // 새로 그릴 열 행
+    test('6행은 기존 위치·행 높이를 유지하고 아래쪽은 여백으로 남긴다', () {
+      final rows = ReportPage1Layout.metricRows;
+      expect(rows, hasLength(6));
+      expect(ReportPage1Layout.metricBodyTop, 945);
+      expect(ReportPage1Layout.metricRowHeight, 108);
       for (var i = 0; i < rows.length; i++) {
         expect(
           rows[i].y,
@@ -284,6 +303,7 @@ void main() {
       final bottom =
           ReportPage1Layout.metricBodyTop +
           rows.length * ReportPage1Layout.metricRowHeight; // 지표 표 아래끝
+      expect(bottom, 1593);
       const erase = ReportPage1Layout.tablesEraseBox; // 옛 본문을 덮을 영역
       final page1 = _layout()['page1'] as Map<String, dynamic>; // 1쪽 정본
       final box = page1['body_erase_box'] as Map<String, dynamic>; // 지울 영역

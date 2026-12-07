@@ -14,7 +14,7 @@ import 'package:vibration_checker/domain/session/site_info.dart';
 import 'package:vibration_checker/domain/time/korea_time.dart';
 
 /// 작성: 2026-09-16 09:12:40 · 박건준
-/// 수정: 2026-10-28 17:39:01 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: ReportPage1Renderer
 /// 목적: TUNE 리포트 1쪽을 PDF 로 그린다. 서식 이미지를 A4 전면에 깔고 그
 ///       위에 값을 얹는다. 자리는 `ReportLayout` 이, 값과 판정은
@@ -93,13 +93,13 @@ class ReportPage1Renderer {
   }
 
   /// 작성: 2026-09-16 09:12:40 · 박건준
-  /// 수정: 2026-10-28 17:16:58 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: draw
   /// 목적: 1쪽을 문서에 더한다. 순서대로 그린다.
   ///       1. 서식 이미지를 깔고 주소 제목을 지운 뒤 상단 · 하단 로고를 그린다
-  ///       2. 머리말 11칸을 찍는다
+  ///       2. 사진 · 옛 제목 · 우측 항목을 새 제목 띠로 바꾸고 머리말 4칸을 찍는다
   ///       3. 옛 지표 본문과 폐지한 분석 자료를 지운다
-  ///       4. Performance Metrics 10행의 이름 · 값 · 기준 · 신호등을 찍는다
+  ///       4. Performance Metrics 6행의 이름 · 값 · 기준 · 신호등을 찍는다
   /// 인자: result — 값을 가져올 측정 결과
   ///       debug — true 면 모든 자리에 십자 표식과 키 이름을 함께 찍는다.
   ///       좌표가 틀어졌는지 눈으로 확인할 때만 켠다. 제품 흐름은 기본값인
@@ -138,6 +138,8 @@ class ReportPage1Renderer {
     // → 로직 이동: drawReportFooterLogo()
     drawReportFooterLogo(canvas, headerLogo);
 
+    _drawSummaryBanner(canvas); // → 로직 이동: _drawSummaryBanner()
+
     // → 로직 이동: ReportMetrics.from()
     final metrics = ReportMetrics.from(result); // 표에 올릴 지표 열 개
     // → 로직 이동: headerValues()
@@ -162,8 +164,39 @@ class ReportPage1Renderer {
 
     // → 로직 이동: _prepareTables()
     _prepareTables(canvas);
+    // → 로직 이동: _drawMetricsTable()
     _drawMetricsTable(canvas, metrics, debug: debug);
     return page;
+  }
+
+  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 함수: _drawSummaryBanner
+  /// 목적: 사진 · 옛 제목 · 우측 여섯 항목을 남색으로 덮고 새 제목을 그린다.
+  ///       원본 JPEG와 주변 머리말 · 지표 표는 변경하지 않는다.
+  /// 인자: canvas — 보고서 1쪽의 그리기 도구
+  void _drawSummaryBanner(PdfGraphics canvas) {
+    const box = ReportPage1Layout.summaryBannerBox; // 사진 띠와 같은 덮개 범위
+    _erase(
+      canvas,
+      xPx: box.x,
+      yPx: box.y,
+      widthPx: box.width,
+      heightPx: box.height,
+      color: ReportPage1Layout.summaryBannerColor,
+    );
+    final size = ReportLayout.lengthToPoints(
+      ReportPage1Layout.summaryTitleSize,
+    );
+    canvas
+      ..setFillColor(PdfColors.white)
+      ..drawString(
+        PdfFont.times(document),
+        size,
+        ReportPage1Layout.summaryTitle,
+        ReportLayout.xToPoints(ReportPage1Layout.summaryTitleX),
+        ReportLayout.yToPoints(ReportPage1Layout.summaryTitleY) -
+            size * ReportLayout.textBaselineDropRatio,
+      );
   }
 
   /// 작성: 2026-10-28 15:25:15 · 박희정
@@ -186,16 +219,16 @@ class ReportPage1Renderer {
   }
 
   /// 작성: 2026-09-16 09:12:40 · 박건준
-  /// 수정: 2026-10-28 22:54:57 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: _drawMetricsTable
-  /// 목적: Performance Metrics 열 행을 찍는다. 행마다 이렇게 한다.
+  /// 목적: Performance Metrics 최대 지표 · 속도 · 거리 6행을 찍는다.
   ///       1. 행 높이에 맞는 줄무늬와 카테고리 이름을 그린다
   ///       2. 판정이 "판정없음" 이 아니면 맨 왼쪽에 신호등 원(초록 · 노랑 ·
-  ///          빨강, 값이 없으면 회색)을 그린다. 소음 2행과 진동 6행이
-  ///          해당하고, 최대 속도 · 운행 거리는 원이 없다
+  ///          빨강, 값이 없으면 회색)을 그린다. 소음 최대와 진동 최대 3행에 적용하며,
+  ///          최대 속도 · 운행 거리는 원이 없다
   ///       3. 모든 측정값을 같은 열에 찍고 오른쪽 열에 설명을 적는다.
-  ///          Z 평균 · 최대는 진동값 반복 없이 판정 · 위치 설명을 두 줄로
-  ///          쓴다. 두 행 · 모든 줄은 같은 크기로 맞춘다. 값 · 판정은 유지한다
+  ///          소음 · X · Y · Z 최대는 값 반복 없이 위치 설명을 두 줄로 쓴다.
+  ///          네 행 · 모든 줄은 같은 크기로 맞춘다. 값 · 판정은 유지한다
   ///       4. 서식에 인쇄된 황색 칸과 적색 칸을 덮은 뒤 지표의 황색 · 적색
   ///          기준을 다시 찍는다 — 서식 값과 판정 기준이 어긋나지 않게
   ///          `ReportThresholds` 의 값을 쓴다
@@ -237,8 +270,14 @@ class ReportPage1Renderer {
     final descriptionWidth =
         ReportPage1Layout.colDescriptionRightX -
         ReportPage1Layout.colDescriptionX; // 설명 열에서 쓸 수 있는 폭 (픽셀)
-    var remarkSize = ReportPage1Layout.remarkSize.toDouble(); // Z 두 행 공통 크기
-    for (final metric in [metrics.zAvg, metrics.zMax]) {
+    var remarkSize = ReportPage1Layout.remarkSize.toDouble(); // 소음 · XYZ 공통 크기
+    for (final metric in [
+      metrics.noiseMax,
+      metrics.xMax,
+      metrics.yMax,
+      metrics.zAvg,
+      metrics.zMax,
+    ]) {
       for (final line in metric.remarkLines ?? const <String>[]) {
         final width = textWriter.regular.stringMetrics(line).advanceWidth;
         if (width * remarkSize > descriptionWidth) {
@@ -248,7 +287,8 @@ class ReportPage1Renderer {
     }
     for (var index = 0; index < rows.length; index++) {
       final row = rows[index]; // 이번에 그릴 행의 자리
-      final metric = metrics.rows[index]; // 그 행에 올릴 지표
+      // 표시 순서가 전체 계산 지표 목록과 달라도 같은 이름의 값을 쓴다.
+      final metric = metrics.byKey(row.key)!;
       final stripe = index.isEven
           ? ReportColors.stripeOdd
           : ReportColors.stripeEven; // 이 행의 줄무늬 색
@@ -388,39 +428,14 @@ class ReportPage1Renderer {
   }
 
   /// 작성: 2026-09-16 09:12:40 · 박건준
-  /// 수정: 2026-10-28 17:39:01 · 박희정
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 함수: headerValues
-  /// 목적: 머리말 열한 칸에 채울 문구를 만든다. 값이 없는 칸은 비우지 않고
-  ///       자리 표시 문구(`ReportPage1Layout.placeholder`, "미입력")를 찍는다.
-  ///       주소 칸만 예외로 비운다 — 주소 · 우편번호를 받지 않는다
-  ///       (2026-10-27). 서식의 주소 제목도 `draw()` 에서 지운다.
-  ///       - 제번 → 측정 ID, 현장명 → 건물명, 최하층·최상층 → 층 정보
-  ///       - 엔지니어 → 저장 시점 로그인 작업자 성명(2026-10-18)
-  ///       - 제품 → "엘리베이터, 기종". 기종의 쉼표는 이 표기에서만
-  ///         공백으로 바꾼다("엘리베이터, 줄-로우프 2:1") — 제품 칸의 쉼표가
-  ///         제품과 기종을 가르는 자리라 기종 안 쉼표가 섞이면 읽기
-  ///         어렵다. 저장 값과 화면 표기는 그대로다. 기종이 없으면
-  ///         "엘리베이터"
-  ///       - 하중 → "숫자 단위표기"("2000 킬로그램"). 환산하지 않는다.
-  ///         단위표기는 결과에 저장된 단위를 따른다 — 새 결과는 늘
-  ///         킬로그램, 단위를 고를 수 있던 빌드의 lb 결과는 파운드
-  ///       - 측정 종류 → 해석 종류. 없으면 기본값 "층간 시험"
-  ///       - 층 정보 → "Start Floor : 최하층, Stop Floor : 최상층". 지하층은
-  ///         "B1" 꼴(`SiteInfo.floorLabel()`, 2026-10-27)
-  ///         (2026-10-15 사용자 지시, 예전 "시작층 · 도착층"). 하강이면
-  ///         "Start Floor : 최상층, Stop Floor : 최하층" 이다 — 홈 화면은
-  ///         최하층 · 최상층을 받고(최상층 > 최하층 검사), 출발 · 도착은
-  ///         운전 방향이 정한다(2026-10-21, OTIS 하강 리포트 "Start Floor :
-  ///         11, Stop Floor : 4")
-  ///       - 측정 일시 → 한국 시간(`KoreaTime.of()`). 기기 시간대 설정과
-  ///         상관없이 같은 글자가 나온다
-  ///       - 품질성능기준은 고정 문구
-  ///       시험이 칸마다 문구를 확인할 수 있게 공개해 둔다.
-  /// 인자: result — 값을 가져올 측정 결과
-  /// 반환: 서식 칸 이름을 열쇠로 하는 문구 표
-  /// 근거: 인용 — `docs/spec/report.md` 의 1쪽 머리말 대응과 주소 제거
-  ///       규칙. 엔지니어명 · 측정 시각은 `MeasurementAssembler.assemble()`
-  ///       이 결과에 저장한 값을 읽는다
+  /// 목적: 현재 출력 머리말 4칸과 이전 머리말의 호환 변환값을 만든다.
+  ///       `ReportPage1Layout.fields`에 있는 제번 · 엔지니어 · 일시 · 건물명만 그린다.
+  ///       제품 · 하중 · 해석 종류 · 방향 · 층 정보는 호환 변환값에 남지만 출력하지 않는다.
+  ///       엔지니어는 현재 로그인 사용자가 아닌 이 결과에 저장된 작업자 이름이다.
+  /// 인자: result — 저장된 측정 결과
+  /// 반환: 머리말 키별 표시 문자열. 결측값 처리는 기존 변환 규칙을 유지한다.
   static Map<String, String> headerValues(MeasurementResult result) {
     final stamp = DateFormat(
       ReportLayout.datetimePattern,

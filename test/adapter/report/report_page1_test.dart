@@ -109,7 +109,7 @@ MeasurementResult _siteResult({
 }
 
 /// 작성: 2026-09-16 09:12:40 · 박건준
-/// 수정: 2026-10-28 16:41:21 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: 1쪽 렌더링을 시험한다. 자리가 맞는지는 `ReportLayout` 과 대조하는
 ///       `report_layout_test.dart` 가 맡으므로, 여기서는 PDF 가 실제로
@@ -119,6 +119,144 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ReportPage1Renderer', () {
+    test('소음·XYZ 최대 설명은 각 위치를 같은 크기로 두 줄 표시하고 열을 넘지 않는다', () async {
+      final result = _siteResult().copyWith(
+        noiseMax: 68.9,
+        noiseMaxPositionM: 7.25,
+        xPtp: 12.2,
+        yPtp: 13.3,
+        zPtp: 24.4,
+        xPtpPositionM: 5.46,
+        yPtpPositionM: 12.34,
+        zPtpPositionM: 12345.67,
+      );
+      final document = PdfDocument();
+      final loaded = await ReportPage1Renderer.load(document);
+      final writer = _RecordingTextWriter(loaded.textWriter);
+      ReportPage1Renderer(
+        document: document,
+        background: loaded.background,
+        headerLogo: loaded.headerLogo,
+        textWriter: writer,
+      ).draw(result: result);
+      final sizes = <num>{};
+      for (final entry in [
+        (ReportPage1Layout.noiseMaxY, '7.3', '소음'),
+        (ReportPage1Layout.xMaxY, '5.5', '진동'),
+        (ReportPage1Layout.yMaxY, '12.3', '진동'),
+        (ReportPage1Layout.zMaxY, '12345.7', '진동'),
+      ]) {
+        final lines = writer.calls
+            .where(
+              (c) =>
+                  c.x == ReportPage1Layout.colDescriptionX &&
+                  (c.y - entry.$1).abs() < 40,
+            )
+            .toList();
+        expect(lines.map((c) => c.text).toList(), [
+          '최대${entry.$3}이 하부층 정지레벨로부터',
+          '${entry.$2}m에서 측정되었습니다.',
+        ]);
+        for (final line in lines) {
+          sizes.add(line.size);
+          expect(
+            writer.regular.stringMetrics(line.text).advanceWidth * line.size,
+            lessThanOrEqualTo(
+              ReportPage1Layout.colDescriptionRightX -
+                  ReportPage1Layout.colDescriptionX +
+                  .001,
+            ),
+          );
+        }
+      }
+      expect(sizes, hasLength(1));
+    });
+
+    test('평균 행 없이 최대값 4개와 속도·거리만 원래 행 높이로 표시한다', () async {
+      final result = _siteResult().copyWith(
+        noiseMax: 68.9,
+        xA95: 1.1,
+        xPtp: 12.2,
+        yA95: 2.2,
+        yPtp: 13.3,
+        zA95: 3.3,
+        zPtp: 24.4,
+        maxSpeed: 1.45,
+        distance: 22.6,
+      );
+      final document = PdfDocument();
+      final loaded = await ReportPage1Renderer.load(document);
+      final writer = _RecordingTextWriter(loaded.textWriter);
+      ReportPage1Renderer(
+        document: document,
+        background: loaded.background,
+        headerLogo: loaded.headerLogo,
+        textWriter: writer,
+      ).draw(result: result);
+
+      expect(
+        writer.calls
+            .where((c) => c.x == ReportPage1Layout.colCategoryX)
+            .map((c) => c.text)
+            .toList(),
+        ['소음, 최대', 'X진동 최대', 'Y진동 최대', 'Z진동 최대', '최대 속도', '운행 거리'],
+      );
+      const expected = [
+        '68.9dBA',
+        '12.2milli-G',
+        '13.3milli-G',
+        '24.4milli-G',
+        '1.45m/s',
+        '22.6m',
+      ];
+      for (var i = 0; i < expected.length; i++) {
+        final y = 999 + i * 108;
+        expect(
+          writer.calls
+              .singleWhere(
+                (c) => c.x == ReportPage1Layout.colValueX && c.y == y,
+              )
+              .text,
+          expected[i],
+        );
+      }
+      expect(writer.calls.any((c) => c.text.contains('A95')), isFalse);
+    });
+
+    test('제목 띠의 제품 등 여섯 값은 출력하지 않고 기록 정보는 유지한다', () async {
+      final result = _siteResult();
+      final document = PdfDocument();
+      final loaded = await ReportPage1Renderer.load(document);
+      final writer = _RecordingTextWriter(loaded.textWriter);
+      ReportPage1Renderer(
+        document: document,
+        background: loaded.background,
+        headerLogo: loaded.headerLogo,
+        textWriter: writer,
+      ).draw(result: result);
+
+      final values = ReportPage1Renderer.headerValues(result);
+      final printed = writer.calls.map((c) => c.text).toList();
+      for (final key in [
+        'product',
+        'load',
+        'standard',
+        'test_type',
+        'direction',
+        'floors',
+      ]) {
+        expect(printed, isNot(contains(values[key])));
+      }
+      for (final key in [
+        'measurement_id',
+        'engineer_name',
+        'datetime',
+        'building_name',
+      ]) {
+        expect(printed, contains(values[key]));
+      }
+    });
+
     for (final entry in <String, (double?, double?)>{
       '미측정': (null, null),
       '초록': (5, 12),
@@ -126,7 +264,7 @@ void main() {
       '적색': (22, 31),
       '큰 값': (6754, 6754),
     }.entries) {
-      test('Z 설명은 ${entry.key} 결과를 따르고 진동값을 중복하지 않는다', () async {
+      test('Z 최대 설명은 ${entry.key} 결과를 따르고 진동값을 중복하지 않는다', () async {
         final result = _result().copyWith(
           zA95: entry.value.$1,
           zPtp: entry.value.$2,
@@ -146,7 +284,6 @@ void main() {
         final metrics = ReportMetrics.from(result);
         final sizes = <num>[];
         for (final (y, metric, fallback) in [
-          (ReportPage1Layout.zAvgY, metrics.zAvg, '평균 진동 측정 수치'),
           (ReportPage1Layout.zMaxY, metrics.zMax, '최대 진동 측정 수치'),
         ]) {
           final description = writer.calls
@@ -179,7 +316,7 @@ void main() {
           }
         }
         expect(sizes.toSet(), hasLength(1));
-        expect(writer.calls.any((c) => c.text == metrics.zAvg.display), isTrue);
+        expect(writer.calls.any((c) => c.text == 'Z진동 평균'), isFalse);
         expect(writer.calls.any((c) => c.text == metrics.zMax.display), isTrue);
         expect(jsonEncode(result.toMap()), before);
         expect((await document.save()).length, greaterThan(1000));

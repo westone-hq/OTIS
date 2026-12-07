@@ -28,7 +28,7 @@ MeasurementResult _result() {
 }
 
 /// 작성: 2026-10-23 00:30:00 · 박건준
-/// 수정: 2026-10-27 13:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: 메일 제목 · 본문 · 첨부 이름(`MailComposer`)을 글자 하나까지 본다.
 ///       이름 · 제목은 2026-10-27 방향 표시(up · dn) 규칙이다. 파일을 모으는 경로는
@@ -59,11 +59,15 @@ void main() {
     );
   });
 
-  test('제목은 TUNE Summary Report-방향-제번 이고 날짜가 없다', () {
-    expect(MailComposer.subject(_result()), 'TUNE Summary Report-up-J-1');
+  test('메일 제목에는 제번만 붙이고 방향 · 중립 접두부 · 날짜는 넣지 않는다', () {
+    expect(MailComposer.subject(_result()), 'V-check Summary Report-J-1');
     expect(
       MailComposer.subject(_result().copyWith(direction: '하강')),
-      'TUNE Summary Report-dn-J-1',
+      'V-check Summary Report-J-1',
+    );
+    expect(
+      MailComposer.subject(_result().copyWith(direction: '')),
+      'V-check Summary Report-J-1',
     );
   });
 

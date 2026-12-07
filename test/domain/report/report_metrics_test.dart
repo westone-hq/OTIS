@@ -6,6 +6,7 @@ import 'package:vibration_checker/domain/analysis/travel_window.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
+import 'package:vibration_checker/domain/session/site_info.dart';
 
 /// 작성: 2026-09-15 21:14:33 · 박건준
 /// 함수: _result
@@ -83,7 +84,7 @@ List<double> _fixtureNoise([String path = _fixturePath]) {
 }
 
 /// 작성: 2026-09-15 21:14:33 · 박건준
-/// 수정: 2026-10-28 15:25:15 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
 /// 목적: 측정 결과에서 리포트 표 열 행을 만드는 산출 계층을 시험한다.
 ///       - 지금 낼 수 있는 두 값이 나오는지
@@ -93,6 +94,89 @@ List<double> _fixtureNoise([String path = _fixturePath]) {
 ///       - X · Y · Z 가 각 축 값과 기준으로 독립적으로 나오는지
 ///       - 판정이 `ReportThresholds` 를 따르는지
 void main() {
+  test('소음 최대 설명은 저장된 소음 위치를 쓰고 값과 판정은 유지한다', () {
+    for (final direction in [SiteInfo.directionUp, SiteInfo.directionDown]) {
+      final metric = ReportMetrics.from(
+        _result(noiseMax: 73).copyWith(
+          direction: direction,
+          noiseMaxPositionM: 7.25,
+          zPtpPositionM: 1.9,
+        ),
+      ).noiseMax;
+      expect(metric.remarkLines, ['최대소음이 하부층 정지레벨로부터', '7.3m에서 측정되었습니다.']);
+      expect(metric.value, 73);
+      expect(metric.verdict, ReportVerdict.yellow);
+    }
+  });
+
+  test('소음 위치를 모르면 임의값을 표시하지 않고 0m는 유효하다', () {
+    for (final position in [null, -1.0, double.nan, double.infinity]) {
+      final metric = ReportMetrics.from(
+        _result(noiseMax: 68).copyWith(noiseMaxPositionM: position),
+      ).noiseMax;
+      expect(metric.remarkLines, ['최대 소음 측정 위치 정보가', '없습니다.']);
+    }
+    expect(
+      ReportMetrics.from(
+        _result(noiseMax: 68).copyWith(noiseMaxPositionM: 0),
+      ).noiseMax.remarkLines!.last,
+      '0.0m에서 측정되었습니다.',
+    );
+    expect(
+      ReportMetrics.from(
+        _result().copyWith(noiseMaxPositionM: 7),
+      ).noiseMax.remarkLines,
+      isNull,
+    );
+  });
+  test('X·Y·Z 최대 설명은 각 축의 저장 위치를 사용한다', () {
+    for (final direction in [SiteInfo.directionUp, SiteInfo.directionDown]) {
+      final metrics = ReportMetrics.from(
+        _result(xPtp: 18, yPtp: 26, zPtp: 22).copyWith(
+          direction: direction,
+          xPtpPositionM: 5.46,
+          yPtpPositionM: 12.34,
+          zPtpPositionM: 19.0,
+        ),
+      );
+      for (final entry in [
+        (metrics.xMax, '5.5'),
+        (metrics.yMax, '12.3'),
+        (metrics.zMax, '19.0'),
+      ]) {
+        expect(entry.$1.remarkLines, [
+          '최대진동이 하부층 정지레벨로부터',
+          '${entry.$2}m에서 측정되었습니다.',
+        ]);
+      }
+      expect(metrics.xMax.value, 18);
+      expect(metrics.yMax.value, 26);
+      expect(metrics.xMax.verdict, ReportVerdict.yellow);
+      expect(metrics.yMax.verdict, ReportVerdict.red);
+    }
+  });
+
+  test('X·Y 최대 위치가 없거나 잘못되면 임의 위치를 표시하지 않는다', () {
+    for (final position in [null, -1.0, double.nan, double.infinity]) {
+      final metrics = ReportMetrics.from(
+        _result(xPtp: 12, yPtp: 14).copyWith(
+          xPtpPositionM: position,
+          yPtpPositionM: position,
+          zPtpPositionM: 1.9,
+        ),
+      );
+      for (final metric in [metrics.xMax, metrics.yMax]) {
+        expect(metric.remarkLines, ['최대 진동 측정 위치 정보가', '없습니다.']);
+      }
+    }
+    final zero = ReportMetrics.from(
+      _result(xPtp: 12, yPtp: 14).copyWith(xPtpPositionM: 0, yPtpPositionM: 0),
+    );
+    expect(zero.xMax.remarkLines!.last, '0.0m에서 측정되었습니다.');
+    expect(zero.yMax.remarkLines!.last, '0.0m에서 측정되었습니다.');
+    final unmeasured = ReportMetrics.from(_result().copyWith(xPtpPositionM: 3));
+    expect(unmeasured.xMax.remarkLines, isNull);
+  });
   group('지금 낼 수 있는 값', () {
     test('최대 속도와 운행 거리가 나온다', () {
       final metrics = ReportMetrics.from(
@@ -506,13 +590,13 @@ void main() {
       }
     });
 
-    test('수평 · 소음 행은 황색이어도 문구가 없다', () {
+    test('수평 최대와 소음 최대는 위치를 모르면 위치 없음 문구를 쓴다', () {
       final metrics = ReportMetrics.from(
         _result(xPtp: 20.0, yPtp: 5.0, noiseMax: 73.0),
       ); // 수평 · 소음 황색
       expect(metrics.xMax.verdict, ReportVerdict.yellow);
-      expect(metrics.xMax.remarkLines, isNull);
-      expect(metrics.noiseMax.remarkLines, isNull);
+      expect(metrics.xMax.remarkLines, ['최대 진동 측정 위치 정보가', '없습니다.']);
+      expect(metrics.noiseMax.remarkLines, ['최대 소음 측정 위치 정보가', '없습니다.']);
     });
   });
 

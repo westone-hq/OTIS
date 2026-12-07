@@ -8,8 +8,11 @@ import 'package:pdf/pdf.dart';
 import 'package:vibration_checker/adapter/report/report_text.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/chart_axes.dart';
+import 'package:vibration_checker/domain/report/chart_position_label.dart';
 import 'package:vibration_checker/domain/report/chart_scale.dart';
 import 'package:vibration_checker/domain/report/chart_series.dart';
+import 'package:vibration_checker/domain/report/motion_annotation_layout.dart';
+import 'package:vibration_checker/domain/report/motion_chart_annotation.dart';
 import 'package:vibration_checker/domain/report/report_layout.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
@@ -263,6 +266,173 @@ class ReportChartRenderer {
   const ReportChartRenderer({required this.font, PdfFont? labelFont})
     : labelFont = labelFont ?? font;
 
+  /// 작성: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-06 19:38:45 · Codex
+  /// 함수: drawMotionAnnotations
+  /// 목적: 3쪽 pos · vel · acc를 같은 peak 시각의 빨간 세로선으로 잇는다.
+  ///       기존 2쪽 점 · 라벨 스타일을 쓰며 실제 곡선 · 다른 라벨을 피한다.
+  ///       위치 · 속도가 없는 과거 기록은 있는 정보만 표시한다. jerk와 2쪽은
+  ///       이 함수를 부르지 않는다. 하강 total은 점 · 연결선 없이 오른쪽 위에
+  ///       먼저 배치하고 다른 라벨이 피한다. 상승은 기존 배치를 유지한다.
+  /// 인자: canvas — 그리기 도구, result — 저장된 측정 결과
+  ///       axes, boxes — 3쪽의 축과 각각의 서식 자리
+  /// 반환: 라벨의 축 · 문구 · 영역 · 연결점 또는 요약 배치 기준점(포인트)
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 하강 total 분리 요청.
+  List<({String axis, String text, MotionRect box, MotionPoint anchor})>
+  drawMotionAnnotations(
+    PdfGraphics canvas, {
+    required MeasurementResult result,
+    required List<ChartAxisSpec> axes,
+    required List<LayoutPlotBox> boxes,
+  }) {
+    // → 로직 이동: MotionChartAnnotation.from()
+    final annotation = MotionChartAnnotation.from(result); // 저장값으로 만든 주석
+    final drawn =
+        <({String axis, String text, MotionRect box, MotionPoint anchor})>[];
+    // → 로직 이동: timeWindow()
+    final time = timeWindow(
+      ReportChartAxes.longestSeriesLength(result),
+      result.sampleRate,
+    ); // 기존 여덟 차트와 같은 가로축
+    final frames = <String, _ChartFrame>{}; // 그려진 축과 같은 범위 · 자리
+    for (var i = 0; i < axes.length; i++) {
+      if (!['pos', 'vel', 'acc'].contains(axes[i].key)) continue;
+      final box = boxes[i]; // 해당 그래프의 서식 좌표
+      // → 로직 이동: ReportChartAxes.seriesOf()
+      final values = ReportChartAxes.seriesOf(axes[i], result);
+      frames[axes[i].key] = _ChartFrame(
+        left: ReportLayout.xToPoints(box.x),
+        right: ReportLayout.xToPoints(box.x + box.width),
+        top: ReportLayout.yToPoints(box.y),
+        bottom: ReportLayout.yToPoints(box.y + box.height),
+        range: axes[i].rangeFor(values),
+        timeSpanSec: time.span,
+        timeStartSec: time.start,
+      );
+    }
+    final peakTime = annotation.peakTimeSec; // 공통 세로선 시각 (초)
+    double? guideX; // 빨간 세로선의 PDF 가로 좌표
+    if (peakTime != null &&
+        frames.containsKey('pos') &&
+        frames.containsKey('acc')) {
+      guideX = frames['acc']!.xOfTime(peakTime);
+      canvas
+        ..saveContext()
+        ..setStrokeColor(reportPdfColor(ReportColors.chartMarker))
+        ..setLineWidth(guideLineWidth)
+        ..setLineDashPattern()
+        ..drawLine(guideX, frames['pos']!.top, guideX, frames['acc']!.bottom)
+        ..strokePath()
+        ..restoreContext();
+    }
+    for (var i = 0; i < axes.length; i++) {
+      final spec = axes[i]; // 현재 그릴 축
+      final frame = frames[spec.key]; // 운동 세 축만 처리한다
+      if (frame == null) continue;
+      final labels = annotation.labels[spec.key] ?? const <MotionChartLabel>[];
+      if (labels.isEmpty) continue;
+      // → 로직 이동: ReportChartAxes.seriesOf()
+      final values = ReportChartAxes.seriesOf(spec, result); // 부호를 유지한 원본
+      final anchors = <MotionPoint>[
+        for (final label in labels)
+          (
+            x: frame.xOfTime(label.index / result.sampleRate),
+            y: frame.yOfValue(values[label.index]),
+          ),
+      ]; // 라벨을 옮겨도 연결점은 실제 곡선 위에 둔다
+      const ring = markerRadius + markerRingWidth; // 표시점 외곽 (포인트)
+      final occupied = <MotionRect>[
+        for (var j = 0; j < anchors.length; j++)
+          if (!labels[j].isFloating)
+            (
+              left: anchors[j].x - ring,
+              bottom: anchors[j].y - ring,
+              width: ring * 2,
+              height: ring * 2,
+            ),
+      ]; // 모든 표시점과 앞서 그린 라벨을 피한다
+      // → 로직 이동: reduceSeries()
+      final curve = <MotionPoint>[
+        for (final p in reduceSeries(values, columns: boxes[i].width))
+          (
+            x: frame.xOfTime(p.index / result.sampleRate),
+            y: frame.yOfValue(p.value),
+          ),
+      ]; // 실제로 그린 파형의 모든 선분
+      final bounds = (
+        left: frame.left + labelInset,
+        bottom: frame.bottom + labelInset,
+        width: frame.right - frame.left - 2 * labelInset,
+        height: frame.top - frame.bottom - 2 * labelInset,
+      ); // 라벨 허용 범위
+      final order = <int>[
+        for (var j = 0; j < labels.length; j++)
+          if (labels[j].isFloating) j,
+        for (var j = 0; j < labels.length; j++)
+          if (!labels[j].isFloating) j,
+      ]; // 고정 요약 자리를 먼저 확보한다. 상승의 기존 순서는 같다
+      for (final j in order) {
+        final label = labels[j]; // 그릴 문구와 원본 첨자
+        final anchor = label.isFloating
+            ? (x: bounds.left + bounds.width, y: bounds.bottom + bounds.height)
+            : anchors[j]; // 하강 total은 실제 곡선과 분리한 요약 기준점
+        MotionRect? box; // 빈 곳을 찾은 라벨 자리
+        var size = markerLabelSize; // 기본은 2쪽과 같은 글자 크기
+        for (final scale in [1.0, 0.85, 0.7]) {
+          size = markerLabelSize * scale;
+          // → 로직 이동: MotionAnnotationLayout.place()
+          box = MotionAnnotationLayout.place(
+            bounds: bounds,
+            width: _widthOf(label.text, size, labelFont) + 2 * labelPadding,
+            height: size + 2 * labelPadding,
+            anchor: anchor,
+            occupied: occupied,
+            curve: curve,
+            guideX: guideX,
+            gap: labelGap,
+          );
+          if (box != null) break;
+        }
+        if (box == null) continue;
+        canvas
+          ..setStrokeColor(reportPdfColor(ReportColors.chartMarker))
+          ..setLineWidth(labelBorderWidth);
+        if (!label.isFloating) {
+          canvas
+            ..drawLine(
+              anchor.x,
+              anchor.y,
+              anchor.x.clamp(box.left, box.left + box.width).toDouble(),
+              anchor.y.clamp(box.bottom, box.bottom + box.height).toDouble(),
+            )
+            ..strokePath();
+        }
+        canvas
+          ..setFillColor(PdfColors.white)
+          ..drawRect(box.left, box.bottom, box.width, box.height)
+          ..fillAndStrokePath();
+        // → 로직 이동: _drawText()
+        _drawText(
+          canvas,
+          text: label.text,
+          size: size,
+          x: box.left + labelPadding,
+          centerY: box.bottom + box.height / 2,
+          color: ReportColors.chartMarker,
+          font: labelFont,
+        );
+        occupied.add(box);
+        drawn.add((axis: spec.key, text: label.text, box: box, anchor: anchor));
+      }
+      for (var j = 0; j < anchors.length; j++) {
+        if (labels[j].isFloating) continue;
+        // → 로직 이동: _drawMarker()
+        _drawMarker(canvas, anchors[j].x, anchors[j].y);
+      }
+    }
+    return drawn;
+  }
+
   /// 작성: 2026-09-17 10:05:00 · 박건준
   /// 수정: 2026-10-23 11:00:00 · 박건준
   /// 함수: draw
@@ -358,6 +528,19 @@ class ReportChartRenderer {
       // → 로직 이동: _vibrationLabel()
       _vibrationLabel('Jptp', jptp);
 
+  /// 작성: 2026-12-07 11:16:07 · Codex
+  /// 함수: peakLabel
+  /// 목적: 2쪽의 기존 최대값 문구 뒤에 앱과 같은 저장 위치 표기를 붙인다.
+  ///       결측 · 음수 · 비유한 위치는 추정하지 않고 기존 값 문구만 남긴다.
+  /// 인자: text — 기존 ptp 또는 최대 소음 문구, positionM — 저장 위치 (m)
+  /// 반환: `ptp 2.9milli-G, pos 4.0m` 꼴. Jptp에는 사용하지 않는다.
+  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  static String peakLabel(String text, double? positionM) {
+    if (positionM == null || !positionM.isFinite || positionM < 0) return text;
+    // → 로직 이동: ChartPositionLabel.format()
+    return '$text, ${ChartPositionLabel.format(positionM)}';
+  }
+
   /// 작성: 2026-10-21 13:10:00 · 박건준
   /// 함수: _vibrationLabel
   /// 목적: 머리말 뒤에 1쪽 표와 같은 규칙으로 다듬은 진동 값을 붙인다.
@@ -375,7 +558,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-11 19:20:58 · 박건준
-  /// 수정: 2026-10-27 10:00:00 · 박건준
+  /// 수정: 2026-12-07 11:16:07 · Codex
   /// 함수: _drawPeakToPeak
   /// 목적: 진동 세 축 차트에 최대 P2P 를 만든 두 지점을 표시하고 값을 적는다.
   ///       - 두 지점(`ReportChartAxes.ptpMarkers()`, 결과 화면 그래프와 같은
@@ -383,7 +566,7 @@ class ReportChartRenderer {
   ///         운행 구간이 있는 결과는 지표와 같은 정의 — 최대 반주기 P2P 를
   ///         만든 이웃 봉우리 · 골 — 이고, 그 전 예전 결과는 시계열 전체의
   ///         최댓값 · 최솟값이다(그때 지표 정의)
-  ///       - 높은 쪽 점 옆(오른쪽, 자리가 없으면 왼쪽)에 "ptp 값" 을 흰
+  ///       - 높은 쪽 점 옆(오른쪽, 자리가 없으면 왼쪽)에 "ptp 값, pos 위치"를 흰
   ///         상자에 굵게 적는다(`_drawSideLabel()`). 값은 1쪽 표와 같은
   ///         지표다(`ReportChartAxes.ptpOf()`)
   ///       - 수직 차트는 정속 구간 최대(`zPtp`) 쌍에 "ptp", 가감속 구간
@@ -392,6 +575,7 @@ class ReportChartRenderer {
   ///         가감속 구간이 없는 2026-10-21 전 결과는 예전처럼 하나만 적는다
   ///       P2P 가 없는 축(진동 축이 아님, 구간을 못 정한 결과, 예전 결과)은
   ///       바로 돌아간다. 0 으로 채우지 않는다.
+  ///       저장 위치가 없는 기록과 Jptp는 거리 없는 기존 문구를 유지한다.
   /// 인자: canvas — 그리기 도구
   ///       frame — 축 틀과 값 옮기기
   ///       spec — 그리는 축의 사양
@@ -399,7 +583,8 @@ class ReportChartRenderer {
   ///       result — 지표와 표본 주기를 가진 측정 결과
   /// 반환: 적은 글자 상자와 빨간 점(흰 테 포함)이 차지한 자리. A95 글자
   ///       (`_drawA95Label()`)가 피한다. 아무것도 적지 않았으면 빈 목록
-  /// 근거: 인용 — 2026-10-15 사용자 지시 "굵은 점으로 표시하고 그 선
+  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  ///       2026-10-15 사용자 지시 "굵은 점으로 표시하고 그 선
   ///       왼쪽이든 오른쪽이든 가능한 부분에 값 표시", 2026-10-15 점검 지시
   ///       "빨간 점 두 개는 최대 반주기 P2P 를 만든 이웃 봉우리 · 골 쌍"
   List<_Box> _drawPeakToPeak(
@@ -425,8 +610,17 @@ class ReportChartRenderer {
 
     _Box? taken; // 이미 적은 글자 상자. 다음 글자가 피한다
     if (ptp != null && at != null) {
+      final position = switch (spec.key) {
+        'x' => result.xPtpPositionM,
+        'y' => result.yPtpPositionM,
+        'z' => result.zPtpPositionM,
+        _ => null,
+      }; // 앱 · 1쪽 표와 같은 저장 위치 (m). 파형에서 다시 계산하지 않는다
+      // → 로직 이동: ptpLabel()
+      // → 로직 이동: peakLabel()
+      final text = peakLabel(ptpLabel(ptp), position); // 숫자 표기는 유지한다
       // → 로직 이동: _drawPair()
-      taken = _drawPair(canvas, frame, values, result, at, ptpLabel(ptp));
+      taken = _drawPair(canvas, frame, values, result, at, text);
       drawn.add(taken);
       // → 로직 이동: _markerBoxes()
       drawn.addAll(_markerBoxes(frame, values, result, at));
@@ -535,7 +729,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-15 15:53:26 · 박건준
-  /// 수정: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-07 11:16:07 · Codex
   /// 함수: _drawSideLabel
   /// 목적: 표시점 옆에 값을 흰 상자에 빨간 굵은 글자로 적는다.
   ///       - 가로: 점 오른쪽에 둔다. 상자가 축 틀 오른쪽을 넘으면 점
@@ -548,13 +742,15 @@ class ReportChartRenderer {
   ///         않게 한다
   ///       - 피할 상자(`avoid`)가 있으면 겹치지 않는 자리를 차례로 찾는다:
   ///         같은 높이 → 한 칸 아래 → 한 칸 위(각각 오른쪽 먼저). 모두
-  ///         겹치면 같은 높이 오른쪽에 둔다
+  ///         겹치면 틀 안의 나머지 높이와 양쪽 경계를 탐색한다.
+  ///         모든 자리가 막혔을 때만 같은 높이 오른쪽에 둔다
   /// 인자: canvas — 그리기 도구
   ///       frame — 축 틀과 값 옮기기
   ///       text — 적을 문구
   ///       anchorX, anchorY — 옆에 붙을 표시점 중심 (포인트)
   ///       avoid — 겹치지 않게 피할 상자. 없으면 null
   /// 반환: 적은 상자
+  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
   _Box _drawSideLabel(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -590,6 +786,7 @@ class ReportChartRenderer {
     var left = leftOf(right: true); // 상자 왼쪽 끝
     var centerY = centerOf(anchorY); // 상자 세로 가운데
     if (avoid != null) {
+      var found = false; // 길어진 ptp와 Jptp를 분리할 자리를 찾았는지
       for (final (dy, right) in <(double, bool)>[
         (0, true),
         (0, false),
@@ -607,7 +804,35 @@ class ReportChartRenderer {
         if (!candidate.overlaps(avoid)) {
           left = candidate.left;
           centerY = candidate.bottom + boxHeight / 2;
+          found = true;
           break;
+        }
+      }
+      if (!found) {
+        for (
+          var bottom = frame.bottom + labelInset;
+          bottom <= frame.top - labelInset - boxHeight;
+          bottom += step
+        ) {
+          for (final candidateLeft in [
+            leftOf(right: true),
+            leftOf(right: false),
+            minLeft,
+            maxLeft,
+          ]) {
+            final candidate = _Box(
+              left: candidateLeft,
+              bottom: bottom,
+              width: boxWidth,
+              height: boxHeight,
+            ); // 한 칸 이동으로 분리되지 않을 때 틀 안의 다른 빈 곳
+            if (candidate.overlaps(avoid)) continue;
+            left = candidate.left;
+            centerY = candidate.bottom + boxHeight / 2;
+            found = true;
+            break;
+          }
+          if (found) break;
         }
       }
     }
@@ -636,7 +861,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-09-26 14:10:00 · 박건준
-  /// 수정: 2026-10-28 15:25:15 · 박희정
+  /// 수정: 2026-12-07 11:16:07 · Codex
   /// 함수: _drawAnnotations
   /// 목적: 원본 리포트가 소음 차트에 붙이는 표시 둘을 그린다.
   ///       - 평균 자리에 가로로 긋는 붉은 점선 한 줄. 평균을 낸 운행
@@ -649,12 +874,15 @@ class ReportChartRenderer {
   ///         (`ReportChartAxes.indexInTravel()`)
   ///       값은 이 자리에서 다시 세지 않고 1쪽 표가 쓰는 지표에서 꺼낸다.
   ///       같은 값을 두 곳에서 세면 차트와 표가 다른 숫자를 말하게 된다.
+  ///       소음 최대 문구에 저장된 위치를 공통 `pos` 함수로 덧붙인다.
+  ///       위치가 없는 과거 기록과 소음 평균선은 유지한다.
   ///       그릴 것이 없는 축은 사양에 지표 이름이 없어 바로 돌아간다.
   /// 인자: canvas — 그리기 도구
   ///       frame — 축 틀과 값 옮기기
   ///       spec — 그리는 축의 사양
   ///       values — 그린 시계열
   ///       result — 지표를 낼 측정 결과
+  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
   void _drawAnnotations(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -707,14 +935,13 @@ class ReportChartRenderer {
       final y = frame.yOfValue(peakValue); // 표시점의 세로 자리
       canvas.restoreContext(); // 점 · 상자는 틀 선에 걸쳐도 잘리지 않게
       _drawMarker(canvas, x, y); // → 로직 이동: _drawMarker()
-      // → 로직 이동: _drawSideLabel()
-      _drawSideLabel(
-        canvas,
-        frame,
+      // → 로직 이동: peakLabel()
+      final text = peakLabel(
         '최대 ${peak!.display}',
-        anchorX: x,
-        anchorY: y,
-      );
+        result.noiseMaxPositionM,
+      ); // 표 · 앱과 같은 소음 최대의 저장 위치
+      // → 로직 이동: _drawSideLabel()
+      _drawSideLabel(canvas, frame, text, anchorX: x, anchorY: y);
       return;
     }
 
@@ -811,10 +1038,11 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-22 17:40:00 · 박건준
+  /// 수정: 2026-12-07 11:16:07 · Codex
   /// 함수: placeA95Label
   /// 목적: "A95" 글자 자리를 고른다. 아래 순서로 피할 자리(`avoid`)와 겹치지
-  ///       않는 첫 자리를 쓰고, 모두 겹치면 첫 자리를 쓴다(`_drawSideLabel()`
-  ///       과 같은 규칙).
+  ///       않는 첫 자리를 쓴다. 길어진 peak 상자로 네 후보가 모두 막히면
+  ///       틀 안의 다른 빈 곳을 찾고, 모든 자리가 막혔을 때만 첫 자리를 쓴다.
   ///       1. 점선 오른쪽 끝 바깥, 아래 점선 바로 밑
   ///       2. 점선 오른쪽 끝 바깥, 위 점선 바로 위
   ///       3. 점선 오른쪽 끝 안쪽(글자 끝 = 점선 끝), 아래 점선 밑
@@ -827,6 +1055,7 @@ class ReportChartRenderer {
   ///       width — 글자 폭 (포인트)
   ///       avoid — 피할 자리 (포인트)
   /// 반환: 글자 네모 (왼쪽 · 아래 끝, 가로 · 세로)
+  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
   static ChartRect placeA95Label({
     required ({double left, double bottom, double right, double top}) frame,
     required double spanRight,
@@ -869,6 +1098,16 @@ class ReportChartRenderer {
     ]; // 차례로 볼 자리
     for (final candidate in candidates) {
       if (!avoid.any((box) => overlaps(candidate, box))) return candidate;
+    }
+    for (
+      var bottom = minBottom;
+      bottom <= maxBottom;
+      bottom += height + labelGap
+    ) {
+      for (var left = maxLeft; left >= minLeft; left -= width + labelGap) {
+        final candidate = at(left, bottom); // 기존 끝점 후보가 막힌 경우의 빈 곳
+        if (!avoid.any((box) => overlaps(candidate, box))) return candidate;
+      }
     }
     return candidates.first;
   }

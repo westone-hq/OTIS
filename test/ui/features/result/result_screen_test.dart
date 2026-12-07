@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:vibration_checker/domain/session/measurement_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -36,10 +38,10 @@ class _TempPathProvider extends PathProviderPlatform {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-10-11 19:09:59 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: _result
-/// 목적: 결과 화면에 띄울 측정 결과를 꾸민다. 기본은 지금 필수 항목(주소 ·
-///       우편번호 · 하중)을 다 갖춘 결과다.
+/// 목적: 기존 입력 형식의 측정 결과를 만들어 새 UI와의 호환을 검사한다.
+///       주소 · 우편번호 · 하중은 현재 필수가 아닌 과거 저장값이다.
 /// 인자: id — 측정 ID
 ///       measuredAt — 측정 시각
 ///       zPtp — Z축 진동 P2P (mg)
@@ -97,10 +99,13 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
+/// 수정: 2026-12-06 19:04:54 · Codex
 /// 함수: main
-/// 목적: 결과 화면이 지표 아홉 줄을 보여주고 기준을 넘은 값만 표시하는지,
-///       다른 저장 결과와 비교하는지, 재실행 전에 운전 방향을 묻는지
-///       시험한다.
+/// 목적: 아홉 지표 · 기준 초과 표시 · 결과 비교 · 그래프 이동을 검사한다.
+///       신규 기록은 중립 측정 구간으로, 기존 방향 기록은 출발 → 도착으로 표시한다.
+///       재실행은 방향을 묻거나 과거 하중을 요구하지 않고 남은 현장 정보로 시작한다.
+///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
+/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -198,7 +203,7 @@ void main() {
 
     expect(find.text('측정 그래프'), findsOneWidget);
     expect(find.text('up_J-1 · 현장'), findsOneWidget);
-    expect(find.text('X축 진동 [mg]'), findsOneWidget);
+    expect(find.text('X축 진동 [milli-G]'), findsOneWidget);
   });
 
   testWidgets('머리 카드 층은 출발 → 도착이라 하강이면 최상층부터다', (tester) async {
@@ -280,35 +285,106 @@ void main() {
     expect(find.text('비교 해제'), findsOneWidget);
   });
 
-  testWidgets('테스트 재실행은 운전 방향부터 묻고 상승 · 하강을 같은 모양으로 나란히 둔다', (tester) async {
+  for (final legacy in [false, true]) {
+    testWidgets('재실행은 방향이나 하중을 묻지 않고 새 측정으로 이동한다 legacy=$legacy', (
+      tester,
+    ) async {
+      const channel = MethodChannel(
+        'com.otis.vibration_checker/sensors_method',
+      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => true,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      await tester.runAsync(
+        () => MeasurementRepository.instance.save(
+          _result(
+            '20260114-110359',
+            DateTime(2026, 1, 14),
+            20.0,
+            legacy: legacy,
+          ),
+        ),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const ResultScreen(id: '20260114-110359'),
+          ),
+          GoRoute(
+            path: '/measuring',
+            builder: (_, _) => const Scaffold(body: Text('새 측정 화면')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await _settle(tester);
+      await tester.tap(find.text('테스트 재실행'));
+      await tester.pumpAndSettle();
+      expect(find.text('운전 방향 확인'), findsNothing);
+      expect(find.text('현장 정보 확인'), findsNothing);
+      expect(find.text('새 측정 화면'), findsOneWidget);
+      final site = MeasurementSession.instance.currentSite!;
+      expect(site.jobNo, 'J-1');
+      expect(site.siteName, '현장');
+      expect(site.direction, '');
+      expect(site.model, '');
+      expect(site.load, '');
+      expect(site.analysisType, '');
+      final original = await tester.runAsync(
+        () => MeasurementRepository.instance.load('20260114-110359'),
+      );
+      expect(original!.direction, '상승', reason: '기존 기록은 변경하지 않는다');
+    });
+  }
+
+  testWidgets('방향 미입력 결과는 상승 화살표 대신 측정 구간을 표시한다', (tester) async {
     await tester.runAsync(
       () => MeasurementRepository.instance.save(
-        _result('20260114-110359', DateTime(2026, 1, 14, 11, 3, 59), 20.0),
+        _result(
+          '20260114-110359',
+          DateTime(2026, 1, 14),
+          20.0,
+          legacy: true,
+        ).copyWith(direction: '', bottomFloor: -2),
       ),
     );
-
     await tester.pumpWidget(
       const MaterialApp(home: ResultScreen(id: '20260114-110359')),
     );
     await _settle(tester);
-    await tester.tap(find.text('테스트 재실행'));
-    await tester.pumpAndSettle();
+    expect(find.text('measure_J-1 · 현장'), findsOneWidget);
+    expect(find.text('측정 구간 · B2층 ~ 8층'), findsOneWidget);
+    expect(find.textContaining('→'), findsNothing);
+  });
 
-    expect(find.text('운전 방향 확인'), findsOneWidget);
-    final up = find.widgetWithText(OutlinedButton, '상승'); // 상승 버튼
-    final down = find.widgetWithText(OutlinedButton, '하강'); // 하강 버튼
-    expect(up, findsOneWidget);
-    expect(down, findsOneWidget, reason: '둘 다 같은 테두리 버튼이다');
-    final upRect = tester.getRect(up); // 상승 버튼 자리
-    final downRect = tester.getRect(down); // 하강 버튼 자리
-    expect(upRect.center.dy, closeTo(downRect.center.dy, 0.5), reason: '한 줄');
-    expect(upRect.right, lessThan(downRect.left), reason: '상승이 왼쪽');
-    expect(upRect.width, closeTo(downRect.width, 0.5), reason: '같은 폭');
-    expect(upRect.height, greaterThanOrEqualTo(56));
-
-    await tester.tap(down);
-    await tester.pumpAndSettle();
-    expect(find.text('운전 방향 확인'), findsNothing, reason: '고르면 닫힌다');
+  testWidgets('새 기록은 결과 · 그래프 화면에서 measure 접두어를 표시하지 않는다', (tester) async {
+    await tester.runAsync(
+      () => MeasurementRepository.instance.save(
+        _result(
+          '20260114-110359',
+          DateTime(2026, 1, 14),
+          20,
+        ).copyWith(direction: '', prefixFreeNames: true),
+      ),
+    );
+    for (final screen in <Widget>[
+      const ResultScreen(id: '20260114-110359'),
+      const ResultChartsScreen(id: '20260114-110359'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: screen));
+      await _settle(tester);
+      expect(find.text('J-1 · 현장'), findsOneWidget);
+      expect(find.textContaining('measure_J-1'), findsNothing);
+    }
   });
 
   testWidgets('필수 항목이 빠진 예전 결과는 재실행하지 않고 홈 입력을 안내한다', (tester) async {
@@ -319,7 +395,7 @@ void main() {
           DateTime(2026, 1, 14, 11, 3, 59),
           20.0,
           legacy: true,
-        ),
+        ).copyWith(jobNo: ''),
       ),
     );
 

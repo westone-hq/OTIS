@@ -33,7 +33,7 @@ class ReportChartPagePlan {
 }
 
 /// 작성: 2026-09-23 09:40:00 · 박건준
-/// 수정: 2026-10-28 17:16:58 · 박희정
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 클래스: ReportChartPageRenderer
 /// 목적: TUNE 리포트의 차트 쪽을 PDF 로 그린다. 2쪽과 3쪽이 같은 서식을
 ///       쓰고 놓이는 축만 달라, 한 렌더러가 두 쪽을 모두 그린다.
@@ -46,14 +46,11 @@ class ReportChartPagePlan {
 ///       덮고, 비어 있는 차트 자리와 꼬리말의 갈색 띠는 그대로 쓴다.
 class ReportChartPageRenderer {
   /// 작성: 2026-09-23 09:40:00 · 박건준
-  /// 수정: 2026-10-21 16:30:00 · 박건준
+  /// 수정: 2026-12-03 16:00:47 · Codex
   /// 변수: title
-  /// 목적: 차트 쪽 제목. 두 쪽 모두 같은 제목을 쓴다. "테이터" 는 오타가
-  ///       아니다 — OTIS 원본 리포트 표기를 그대로 따른 의도된 표기이니
-  ///       "데이터" 로 되돌리지 않는다.
-  /// 근거: 인용 — 2026-10-21 사용자 지시 "제목 '데이터 차트' 를 '테이터
-  ///       차트' 로". OTIS 리포트 2쪽과 3쪽 제목이 "테이터 차트" 다
-  static const String title = '테이터 차트';
+  /// 목적: 차트 쪽 제목. 두 쪽 모두 같은 제목을 쓴다.
+  /// 근거: 인용 — 2026-12-03 사용자 최종 지시로 '데이터 차트'로 바로잡는다.
+  static const String title = '데이터 차트';
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
   /// 변수: pages
@@ -157,7 +154,7 @@ class ReportChartPageRenderer {
   }
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
-  /// 수정: 2026-10-28 17:16:58 · 박희정
+  /// 수정: 2026-12-06 19:04:54 · Codex
   /// 함수: draw
   /// 목적: 차트 쪽 한 장을 문서에 더한다. 순서대로 그린다.
   ///       1. 서식 이미지를 깔고 상단 · 하단 로고만 새 원본으로 덮는다
@@ -167,9 +164,11 @@ class ReportChartPageRenderer {
   ///       시계열이 빈 축도 축 틀까지는 그려진다. 마이크 권한이 없어
   ///       소음이 0 으로만 들어온 측정이 그렇다. 그때도 자리를 비우지
   ///       않는 것이 맞다 — 비우면 서식이 바뀐 것처럼 보인다.
+  ///       3쪽에만 공통 peak 세로선과 운동 지표 주석을 더한다. 2쪽은 유지한다.
   /// 인자: result — 값을 가져올 측정 결과
   ///       plan — 그릴 쪽의 번호와 놓을 축 넷
   /// 반환: 문서에 더해진 차트 쪽
+  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
   PdfPage draw({
     required MeasurementResult result,
     required ReportChartPagePlan plan,
@@ -229,6 +228,15 @@ class ReportChartPageRenderer {
         spec: plan.axes[index],
         box: ReportChartPageLayout.slots[index],
         result: result,
+      );
+    }
+    if (plan.pageNumber == 3) {
+      // → 로직 이동: ReportChartRenderer.drawMotionAnnotations()
+      chartRenderer.drawMotionAnnotations(
+        canvas,
+        result: result,
+        axes: plan.axes,
+        boxes: ReportChartPageLayout.slots,
       );
     }
     return page;

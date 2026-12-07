@@ -86,14 +86,26 @@ MeasurementResult _result({
 }
 
 /// 작성: 2026-10-11 16:58:59 · 박건준
-/// 수정: 2026-10-27 11:00:00 · 박건준
+/// 수정: 2026-12-03 16:00:47 · Codex
 /// 함수: main
-/// 목적: 현장 정보의 새 항목(하중 · 해석 종류 · 참고사항 · 지하층)을
-///       시험한다. 기기 저장 표 왕복, 선택지 밖 값의 기본값 처리, kg 고정
-///       뒤 예전 lb 저장 표 · 결과 읽기, 주소 · 우편번호를 받지 않게 된 뒤
-///       예전 표 · 결과 읽기, 저장된 결과에서 되살리기, 필수 검사, 층 표기,
-///       하중 문자열 만들기, 선택지 목록을 본다.
+/// 목적: 이전 현장 데이터 호환과 현재 필수 입력 기준을 검사한다.
+///       명시적인 빈 방향 · 기종 · 해석 종류는 보존하고 하중 미입력은 허용한다.
+///       잘못된 하중 숫자, 지하층 표기, 참고사항의 일회성도 확인한다.
 void main() {
+  test('신규 입력의 미입력 항목을 저장하고 읽어도 상승이나 기본 기종으로 채우지 않는다', () {
+    final site = _site().copyWith(
+      direction: '',
+      model: '',
+      load: '',
+      analysisType: '',
+    );
+    final restored = SiteInfo.fromMap(site.toMap());
+    expect(restored.direction, '');
+    expect(restored.model, '');
+    expect(restored.load, '');
+    expect(restored.analysisType, '');
+    expect(restored.validate(), isEmpty);
+  });
   group('SiteInfo 저장 표', () {
     test('toMap → fromMap 왕복에서 새 항목이 그대로 남는다', () {
       final restored = SiteInfo.fromMap(_site().toMap()); // 되읽은 현장 정보
@@ -196,13 +208,13 @@ void main() {
       expect(site.analysisType, SiteInfo.defaultAnalysisType);
     });
 
-    test('lb 로 저장한 예전 결과는 하중을 빈 칸으로 되살려 검사에 걸린다', () {
+    test('lb 로 저장한 예전 결과는 하중을 비우고 재측정할 수 있다', () {
       final site = SiteInfo.fromResult(
         _result(load: 4400.0, loadUnit: 'lb', postalCode: '10575'),
       );
 
       expect(site.load, '', reason: 'lb 숫자를 kg 로 다시 재면 안 된다');
-      expect(site.validate(), contains(SiteFieldError.loadMissing));
+      expect(site.validate(), isEmpty, reason: '하중 입력란 삭제 후 미입력은 허용한다');
     });
   });
 
@@ -248,8 +260,8 @@ void main() {
       expect(SiteInfo.floorLabel(8), '8');
     });
 
-    test('하중이 비면 loadMissing, 0 보다 큰 유한한 수가 아니면 loadNotNumber', () {
-      expect(_siteWith(load: ' ').validate(), [SiteFieldError.loadMissing]);
+    test('하중 미입력은 허용하고 제공된 하중은 양수 유한값인지 검사한다', () {
+      expect(_siteWith(load: ' ').validate(), isEmpty);
       for (final load in <String>['abc', '0', '-5', 'Infinity', 'NaN']) {
         expect(_siteWith(load: load).validate(), [
           SiteFieldError.loadNotNumber,
