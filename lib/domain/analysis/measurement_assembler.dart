@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:vibration_checker/domain/analysis/device_response.dart';
-import 'package:vibration_checker/domain/analysis/half_cycle.dart';
+import 'package:vibration_checker/domain/analysis/moving_peak_analysis.dart';
 import 'package:vibration_checker/domain/analysis/kinematics.dart';
 import 'package:vibration_checker/domain/analysis/motion_zones.dart';
 import 'package:vibration_checker/domain/analysis/ride_weighting.dart';
@@ -59,127 +59,26 @@ class MeasurementAssembleResult {
 }
 
 /// 작성: 2026-09-15 13:08:37 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 클래스: MeasurementAssembler
-/// 목적: 격자(일정한 시간 간격으로 줄 세운 표의 각 행) 환산 결과와 현장
-///       정보를 리포트가 쓰는 측정 결과 모델로 바꾼다. 진동 시계열은
-///       가중해 싣고(소음은 그대로), 아래 지표를 새로 계산한다.
-///
-///       수직 진동에서 가속도 · 속도 · 누적 이동량 · 저크를 만들고,
-///       최대 속도와 운행 거리를 거기서 뽑는다.
-///
-///       받는 격자는 지표 계산 전 신호 처리(`SignalConditioner`)를 거친
-///       100Hz 격자다 — 기준선 0 맞춤, 40Hz 저역(4차 버터워스, 양방향),
-///       256Hz → 100Hz 재표본. 수치는 `CaptureConfig` 에 있다. 오티스폰
-///       (OTIS iOS 앱)과 같은 주파수 범위에서 지표를 견주려는 것이다
-///       (2026-10-07 결정).
-///       진동 지표는 원본 리포트(ISO 18738 방식)와 같은 길로 낸다
-///       (2026-10-15, 2026-10-07 "전체 구간 · 최대 − 최소" 결정을 바꿈).
-///       1. 운동(속도 · 위치 · 가속도 · 저크)과 최대 속도 · 운행 거리는
-///          가중 전 수직 진동에서 움직인 구간만 적분해 낸다(2026-10-20,
-///          `Kinematics.derive()`)
-///       2. 진동에 주파수 가중(`RideWeighting`)을 건다 — 수평 Wd, 수직
-///          1Hz 고역 + Wk. 가감속이 빠져 Z 가 늘 적색을 넘던 문제가 없다.
-///          수직은 그 뒤 기종 응답 보정(`DeviceResponse`, 2026-10-22)을 건다.
-///          보정 표에 있는 기종의 기록에만 걸고 오티스폰 기록에는 걸지
-///          않는다(2026-10-21 2차의 모든 기록 20Hz 저역을 바꿈)
-///       3. 위치에서 운행 구간(`TravelWindow`, 출발 · 정지 0.5 m 제외)을
-///          정한다
-///       4. 구간 안 가중 시계열의 반주기 P2P(`HalfCycle`)에서 최대 P2P 와
-///          A95 를, 구간 안 소음에서 최대를 낸다
-///       5. 수직 최대(`zPtp`)는 정속 구간, 가감속 최대(`zJptp`)는 그 밖
-///          운행에서 낸다(`MotionZones`, 2026-10-21). 수직 A95 는 4 그대로
-///       운행 구간을 정하지 못하면(운행 1 m 이하 등) 진동 · 소음 지표를
-///       비우고 사유(`travelWindowFailure`)를 남긴다. 정속 구간을 정하지
-///       못하면 수직 최대 · 가감속 최대만 비우고 사유(`motionZonesFailure`)를
-///       남긴다
-///
-///       소음 두 값의 계약
-///         소음은 격자 행마다 `GridSample.noiseDba` 에 실려 온다. 격자와
-///         같은 주기로 갱신되므로 표본과 표본 사이에서 봉우리를 잃지
-///         않는다. 다만 수집 계층이 Fast(0.125초) 평활한 값을 내보내므로
-///         그보다 짧은 소리는 평탄해지는데, 이는 시간가중 특성이지 격자가
-///         잃은 것이 아니다.
-///         - `noiseSeries` 는 격자에 정렬된 값 그대로이고 차트가 쓴다
-///         - `noiseMax` 는 그 시계열의 운행 구간 안 최대다
-///         - 소음 평균은 모든 표본이 있어야 나오므로 시계열에서 낸다.
-///           `ReportMetrics` 가 같은 운행 구간(`travelWindow`)으로 그
-///           몫을 맡는다
-///
-///       소음 0 은 값이 아니라 미측정 표시다. 수집 계층은 마이크 권한이
-///       없거나 첫 창이 아직 차지 않았을 때 0 을 내보낸다. 실내 소음이
-///       0 dBA 로 잴 일은 없으므로 0 을 그대로 최대에 넣으면, 권한을
-///       거부한 측정이 "소음 정상"으로 찍힌다. 최대도 평균도 0 인 표본을
-///       빼고 센다.
-///
-///       비운 자리를 0 으로 채우지 않는다. `GridResampleResult` 가
-///       격자에서 같은 이유로 값 채우기를 막아둔 것과 같은 규칙이다 —
-///       재지 않은 값을 0 으로 넣으면 실제로 0 이 나온 측정과 구분할 수
-///       없게 된다.
+/// 목적: 전처리 격자를 가중하고 모든 유효 운행의 peak·A95를 조립한다.
+///       적분은 기존 Kinematics 그대로이고 구간 판별은 MovingPeakAnalysis다.
+///       Z 정속·가감속 하위 영역도 공통 운행 안에서만 평가한다.
+///       TravelWindow는 구버전 호환·진단용 바깥 경계이며 새 peak 범위가 아니다.
+///       소음 0은 결측이다. 구간·위치 없음은 null로 보존하고 임의 값을 넣지 않는다.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 class MeasurementAssembler {
   /// 작성: 2026-09-15 13:08:37 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: assemble
-  /// 목적: 격자 환산 결과 한 건을 측정 결과 모델 한 건으로 바꾼다.
-  ///       - 환산이 실패했으면 바꾸지 않고 그 사유를 그대로 올린다.
-  ///         실패를 빈 결과로 바꿔 삼키지 않는다
-  ///       - 격자 행이 `Kinematics.minimumRows` 개보다 적거나 격자 간격이 0 이하면
-  ///         변환하지 않고 사유를 올린다
-  ///       - 층수는 현장 정보에 층 표기(지하 "B1")로 들어오므로 층 번호로
-  ///         바꾼다(`SiteInfo.parseFloor()`, 지하는 음수). 바꿀 수 없으면
-  ///         사유를 올린다. 부르는 쪽이 이미 확인하고
-  ///         있지만, 이 함수만 보고도 잘못된 값이 들어오지 않는다고
-  ///         말할 수 있어야 해서 여기서 다시 본다
-  ///       - 진동 시계열 세 개와 샘플레이트, 현장 정보를 채운다
-  ///       - 가중 전 수직 진동에서 파생 물리량 네 개와 최대 속도 · 운행
-  ///         거리를 만든다. `Kinematics.derive()` 참고. 적분한 움직인
-  ///         구간은 결과와 함께 돌려줘 저장 절차가 집계 파일에 적게 한다
-  ///       - 진동 세 축에 가중을 걸어(`RideWeighting`) 그 값을 시계열로
-  ///         싣는다. 수직은 가중 뒤 기종 응답 보정(`DeviceResponse.apply()`)을
-  ///         건다(보정 표에 있는 기종만). 가중을 걸 수 없는 격자
-  ///         (`RideWeighting.canApply()`,
-  ///         아주 짧거나 성김)는 가중 없이 싣고 지표는 비운 채 사유를
-  ///         남긴다
-  ///       - 운행 구간(`TravelWindow.of()`)을 정해 그 안에서 진동 최대
-  ///         P2P · A95(`HalfCycle`)와 소음 최대를 낸다. 못 정하면 그 일곱
-  ///         지표를 null 로 두고 사유를 싣는다
-  ///       - 수직 최대 P2P 는 정속 구간(`MotionZones.of()`) 안에서, 가감속
-  ///         최대(`zJptp`)는 그 밖 운행에서 내고, 수직 최대가 나온 위치를
-  ///         함께 싣는다. 정속을 못 정하면 그 셋을 null 로 두고 사유를 싣는다
-  ///       - `site.model`(기종)도 함께 옮긴다. 비어 있으면 null 로 둔다.
-  ///         이걸 실어 두면 리포트가 측정 결과 하나만 받으면 되고
-  ///         현장 정보를 따로 들고 다니지 않아도 된다
-  ///       - 하중 · 하중 단위 · 해석 종류 · 참고사항도 옮긴다. 주소 ·
-  ///         우편번호는 받지 않아(2026-10-27) 결과에 싣지 않는다.
-  ///         앞뒤 공백을 지우고, 비어 있으면 null 로 둔다(재지 않은 값을
-  ///         빈 문자열로 채우지 않는다). 하중은 홈 화면 검사와 같은
-  ///         기준(`SiteInfo.parseLoad()`)으로 숫자로 바꾼다. 비어 있지
-  ///         않은데 바꿀 수 없으면 층수처럼 사유를 올린다. 단위는 늘
-  ///         `SiteInfo.loadUnit`(kg)이고, 하중이 없으면 단위도 뜻이 없어
-  ///         null 로 둔다
-  ///       - 로그인한 작업자(성명 · 사번 · 업체명 · 관리팀)는 현장 정보가
-  ///         아니라 로그인 상태라 따로 받는다. 성명이 엔지니어 이름이다
-  ///       - 소음 시계열을 격자에서 그대로 옮기고, 운행 구간 안 0 이 아닌
-  ///         표본의 최대를 `noiseMax` 에 담는다. 쓸 표본이 하나도 없으면 null 로
-  ///         둔다. 자세한 까닭은 클래스 주석의 소음 계약을 본다
-  ///       - 수평 최대는 기존 반주기 P2P 쌍에서 절댓값이 큰 봉우리의 위치를
-  ///         `xPtpPositionM` · `yPtpPositionM`에 저장한다. 동률은 앞 봉우리다.
-  ///         수직 최대 위치는 기존 정속 구간 계산을 유지한다.
-  ///       - 소음 최대 위치는 운행 구간 안 첫 최대 표본의 `positionSeries` 값을
-  ///         `noiseMaxPositionM`에 저장한다. 대응 위치가 없으면 null이다.
-  ///         최대값 · 운행 구간을 다시 정하거나 다른 축 위치를 대입하지 않는다.
-  /// 인자: grid — 격자 환산 결과
-  ///       site — 홈 화면에서 입력받은 현장 정보
-  ///       id — 이 측정의 식별자. 저장 파일명과 같은 시각 문자열을 쓴다
-  ///       measuredAt — 측정 시각. `grid.t0Ns` 는 단조시계(기기가 켜진
-  ///       뒤 흐른 시간만 세는 시계) 값이라 벽시계 시각으로 쓸 수 없어
-  ///       따로 받는다
-  ///       worker — 저장 시점에 로그인해 있던 작업자. 없으면 null
-  ///       deviceManufacturer, deviceModel — 측정한 휴대폰 제조사 · 기종
-  ///       이름(`Build.MANUFACTURER` · `Build.MODEL`). 모르거나 외부
-  ///       기록(오티스폰 EVIMP1)이면 null — 기종 응답 보정을 걸지 않는다
-  /// 반환: 변환된 측정 결과, 또는 변환하지 못한 사유
-  /// 식: sampleRate = 1,000,000,000 / gridIntervalNs
+  /// 목적: 기존 입력 검증·운동량·가중 계산 후 유효 운행별 최대와 A95를 낸다.
+  ///       값·대표 첨자·위치·운행 번호를 함께 보존해 표와 그래프가 재검색하지 않는다.
+  ///       기존 total·최대 속도·시계열·현장/작업자 정보는 유지한다.
+  ///       모든 운행이 제외되면 성공 결과에 빈 분석과 null 지표를 남긴다.
+  /// 인자: grid — 전처리 격자, site — 현장 정보, id — 기록 식별자, measuredAt — 벽시각
+  ///       worker — 저장 시점 작업자, deviceManufacturer/deviceModel — 기종 보정 정보
+  /// 반환: 측정 결과와 기존 적분 구간 또는 입력 검증 실패 사유
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static MeasurementAssembleResult assemble({
     required GridResampleResult grid,
     required SiteInfo site,
@@ -289,47 +188,25 @@ class MeasurementAssembler {
             '${sampleRate.toStringAsFixed(1)}Hz',
           ); // 운행 구간
     final window = travel.window; // 정한 구간, 못 정했으면 null
-    final start = window?.startIndex ?? 0; // 구간 첫 첨자
-    final end = window?.endIndex ?? 0; // 구간 끝 첨자 (포함)
-    // → 로직 이동: HalfCycle.maximum()
-    HalfCyclePeakToPeak? peakOf(List<double> series) => window == null
+    // → 로직 이동: MovingPeakAnalysis.evaluate()
+    final analysis = MovingPeakAnalysis.evaluate(
+      speed: motion.speed,
+      position: motion.position,
+      accelSmooth: motion.accelSmooth,
+      accelChart: motion.accelChart,
+      axes: {'x': xWeighted, 'y': yWeighted, 'z': zWeighted},
+      noise: noiseSeries,
+      rate: sampleRate,
+      enabled: canWeight,
+    ); // 모든 유효 운행을 독립 평가한 결과
+    final xPeak = analysis.peaks['x']; // 선택한 X 최대
+    final yPeak = analysis.peaks['y']; // 선택한 Y 최대
+    final steadyPeak = analysis.peaks['z']; // 운행 안 정속 Z 최대
+    final transientPeak = analysis.peaks['jptp']; // 운행 안 가감속 최대
+    final noisePeak = analysis.peaks['noise']; // 유효 운행 안 소음 최대
+    final zones = steadyPeak == null
         ? null
-        : HalfCycle.maximum(series, start: start, end: end);
-    // 최대값과 위치는 반드시 같은 반주기 쌍에서 구한다.
-    final xPeak = peakOf(xWeighted); // X축의 기존 최대 반주기 쌍
-    final yPeak = peakOf(yWeighted); // Y축의 기존 최대 반주기 쌍
-    // → 로직 이동: HalfCycle.a95()
-    double? a95Of(List<double> series) =>
-        window == null ? null : HalfCycle.a95(series, start: start, end: end);
-    // 수직 최대는 정속 구간, 가감속 최대는 그 밖 운행에서 낸다(OTIS 리포트
-    // `a_z,ptp` · `a_z,Jptp`). 운행 구간을 못 정한 결과는 다른 지표처럼
-    // 비운다
-    final zoning = canWeight
-        // → 로직 이동: MotionZones.of()
-        ? MotionZones.of(motion.speed, motion.accelSmooth, sampleRate)
-        : MotionZonesResult.failure(
-            travel.failureReason ?? '가중을 걸 수 없는 격자다',
-          ); // 정속 · 가감속 구간
-    final zones = zoning.zones; // 정한 구간, 못 정했으면 null
-    final steadyPeak = window == null
-        ? null
-        // → 로직 이동: MotionZones.steadyMaximum()
-        : zones?.steadyMaximum(zWeighted); // 정속 구간 수직 최대
-    final transientPeak = window == null
-        ? null
-        // → 로직 이동: MotionZones.transientMaximum()
-        : zones?.transientMaximum(zWeighted); // 가감속 구간 수직 최대
-    final resolvedNoiseMax = window == null
-        ? null
-        // → 로직 이동: _peakIgnoringZeros()
-        : _peakIgnoringZeros(
-            noiseSeries.sublist(start, end + 1),
-          ); // 구간 소음 최대 (dBA). 쓸 표본이 없으면 null
-    // 기존 최대값과 운행 구간을 그대로 사용한다. 같은 값이 여러 번
-    // 나오면 구간 안 첫 시점을 고르며, 구간 밖 더 큰 소음은 사용하지 않는다.
-    final noisePeakIndex = resolvedNoiseMax == null
-        ? -1
-        : noiseSeries.indexOf(resolvedNoiseMax, start);
+        : analysis.zones[steadyPeak.runNumber];
 
     return MeasurementAssembleResult.success(
       MeasurementResult(
@@ -355,32 +232,22 @@ class MeasurementAssembler {
         ySeries: yWeighted,
         zSeries: zWeighted,
         noiseSeries: noiseSeries,
-        noiseMax: resolvedNoiseMax,
-        noiseMaxPositionM: noisePeakIndex < start || noisePeakIndex > end
-            ? null
-            : motion.position[noisePeakIndex],
+        noiseMax: noisePeak?.value,
+        noiseMaxPositionM: noisePeak?.positionM,
+        movingAnalysis: analysis,
         positionSeries: motion.position,
         speedSeries: motion.speed,
         accelSeries: motion.accelChart,
         jerkSeries: motion.jerk,
         xPtp: xPeak?.value,
         yPtp: yPeak?.value,
-        xPtpPositionM: xPeak == null
-            ? null
-            // → 로직 이동: _positionAtPeak()
-            : _positionAtPeak(xPeak, xWeighted, motion.position),
-        yPtpPositionM: yPeak == null
-            ? null
-            // → 로직 이동: _positionAtPeak()
-            : _positionAtPeak(yPeak, yWeighted, motion.position),
+        xPtpPositionM: xPeak?.positionM,
+        yPtpPositionM: yPeak?.positionM,
         zPtp: steadyPeak?.value,
         zJptp: transientPeak?.value,
-        zPtpPositionM: steadyPeak == null
-            ? null
-            // → 로직 이동: _positionAtPeak()
-            : _positionAtPeak(steadyPeak, zWeighted, motion.position),
+        zPtpPositionM: steadyPeak?.positionM,
         motionZones: zones,
-        motionZonesFailure: zoning.failureReason,
+        motionZonesFailure: zones == null ? '유효 운행에서 정속 구간을 정하지 못했습니다' : null,
         // → 로직 이동: _steadySpeed()
         steadySpeedMps: zones == null
             ? null
@@ -391,11 +258,10 @@ class MeasurementAssembler {
         deviceCompensation: DeviceResponse.compensationLabel(deviceModel),
         // → 로직 이동: _stopMargin()
         stopMarginSec: _stopMargin(motion.speed, sampleRate),
-        // → 로직 이동: MotionZones.transientPadClippedAtEnd()
-        zJptpClippedAtEnd: zones?.transientPadClippedAtEnd(zWeighted.length),
-        xA95: a95Of(xWeighted),
-        yA95: a95Of(yWeighted),
-        zA95: a95Of(zWeighted),
+        zJptpClippedAtEnd: zones == null ? null : false,
+        xA95: analysis.a95['x'],
+        yA95: analysis.a95['y'],
+        zA95: analysis.a95['z'],
         maxSpeed: motion.maxSpeed,
         distance: motion.distance,
         sampleRate: sampleRate,
@@ -443,43 +309,5 @@ class MeasurementAssembler {
       sum += speed[i].abs();
     }
     return sum / (zones.steadyEndIndex - zones.steadyStartIndex + 1);
-  }
-
-  /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 함수: _positionAtPeak
-  /// 목적: 반주기 P2P 가 나온 순간의 위치를 고른다. 두 봉우리 가운데 크기가
-  ///       큰 쪽 자리의 위치다 — 차트 빨간 점 옆 글자가 붙는 자리와 같다.
-  /// 인자: peak — 반주기 P2P
-  ///       series — 그 P2P 를 낸 진동 시계열 (mg)
-  ///       position — 위치 시계열 (m)
-  /// 반환: 위치 (m)
-  static double _positionAtPeak(
-    HalfCyclePeakToPeak peak,
-    List<double> series,
-    List<double> position,
-  ) {
-    final at = series[peak.firstIndex].abs() >= series[peak.secondIndex].abs()
-        ? peak.firstIndex
-        : peak.secondIndex; // 큰 봉우리 자리
-    return position[at];
-  }
-
-  /// 작성: 2026-09-15 21:38:58 · 박건준
-  /// 함수: _peakIgnoringZeros
-  /// 목적: 소음 표본 중 가장 큰 값을 찾되 0 인 표본은 빼고 센다. 0 은
-  ///       값이 아니라 미측정 표시라서다 — 클래스 주석의 소음 계약을
-  ///       본다. 평균 쪽에서 같은 규칙을 쓰는 곳은 `ReportMetrics` 의
-  ///       `_withoutWarmupZeros()` 다.
-  /// 인자: series — 살펴볼 소음 표본 목록 (dBA)
-  /// 반환: 0 이 아닌 표본 중 최댓값. 쓸 표본이 하나도 없으면 null — 잴
-  ///       것이 없는데 0 을 돌려주면 실제로 0 이 나온 측정과 구분할 수
-  ///       없고, 기준치와 견줘 "정상" 으로 찍힌다
-  static double? _peakIgnoringZeros(List<double> series) {
-    double? peak; // 여기까지 본 것 중 가장 큰 값. 아직 없으면 null
-    for (final value in series) {
-      if (value == 0) continue;
-      if (peak == null || value > peak) peak = value;
-    }
-    return peak;
   }
 }

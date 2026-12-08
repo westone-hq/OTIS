@@ -558,35 +558,13 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-11 19:20:58 · 박건준
-  /// 수정: 2026-12-07 11:16:07 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: _drawPeakToPeak
-  /// 목적: 진동 세 축 차트에 최대 P2P 를 만든 두 지점을 표시하고 값을 적는다.
-  ///       - 두 지점(`ReportChartAxes.ptpMarkers()`, 결과 화면 그래프와 같은
-  ///         규칙)에 굵은 빨간 점(`_drawMarker()`).
-  ///         운행 구간이 있는 결과는 지표와 같은 정의 — 최대 반주기 P2P 를
-  ///         만든 이웃 봉우리 · 골 — 이고, 그 전 예전 결과는 시계열 전체의
-  ///         최댓값 · 최솟값이다(그때 지표 정의)
-  ///       - 높은 쪽 점 옆(오른쪽, 자리가 없으면 왼쪽)에 "ptp 값, pos 위치"를 흰
-  ///         상자에 굵게 적는다(`_drawSideLabel()`). 값은 1쪽 표와 같은
-  ///         지표다(`ReportChartAxes.ptpOf()`)
-  ///       - 수직 차트는 정속 구간 최대(`zPtp`) 쌍에 "ptp", 가감속 구간
-  ///         최대(`zJptp`) 쌍에 "Jptp" 를 함께 적는다(OTIS 리포트와 같다).
-  ///         두 글자 상자가 겹치면 뒤 상자를 위 · 아래로 옮긴다. 정속 ·
-  ///         가감속 구간이 없는 2026-10-21 전 결과는 예전처럼 하나만 적는다
-  ///       P2P 가 없는 축(진동 축이 아님, 구간을 못 정한 결과, 예전 결과)은
-  ///       바로 돌아간다. 0 으로 채우지 않는다.
-  ///       저장 위치가 없는 기록과 Jptp는 거리 없는 기존 문구를 유지한다.
-  /// 인자: canvas — 그리기 도구
-  ///       frame — 축 틀과 값 옮기기
-  ///       spec — 그리는 축의 사양
-  ///       values — 그린 시계열 (줄이기 전)
-  ///       result — 지표와 표본 주기를 가진 측정 결과
-  /// 반환: 적은 글자 상자와 빨간 점(흰 테 포함)이 차지한 자리. A95 글자
-  ///       (`_drawA95Label()`)가 피한다. 아무것도 적지 않았으면 빈 목록
-  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
-  ///       2026-10-15 사용자 지시 "굵은 점으로 표시하고 그 선
-  ///       왼쪽이든 오른쪽이든 가능한 부분에 값 표시", 2026-10-15 점검 지시
-  ///       "빨간 점 두 개는 최대 반주기 P2P 를 만든 이웃 봉우리 · 골 쌍"
+  /// 목적: 공통 선택 쌍에 최대·위치와 Jptp 라벨을 그린다.
+  ///       새 분석은 저장 위치와 같은 대표 봉우리에 연결하고 기존 라벨 배치는 유지한다.
+  /// 인자: canvas — PDF 도구, frame — 축 틀, spec — 축, result — 결과, values — 원본 파형
+  /// 반환: 그린 라벨과 표시점 상자 목록
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   List<_Box> _drawPeakToPeak(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -620,7 +598,15 @@ class ReportChartRenderer {
       // → 로직 이동: peakLabel()
       final text = peakLabel(ptpLabel(ptp), position); // 숫자 표기는 유지한다
       // → 로직 이동: _drawPair()
-      taken = _drawPair(canvas, frame, values, result, at, text);
+      taken = _drawPair(
+        canvas,
+        frame,
+        values,
+        result,
+        at,
+        text,
+        anchorIndex: result.movingAnalysis?.peaks[spec.key]?.index,
+      );
       drawn.add(taken);
       // → 로직 이동: _markerBoxes()
       drawn.addAll(_markerBoxes(frame, values, result, at));
@@ -637,6 +623,7 @@ class ReportChartRenderer {
         jat,
         jptpLabel(jptp), // → 로직 이동: jptpLabel()
         avoid: taken,
+        anchorIndex: result.movingAnalysis?.peaks['jptp']?.index,
       ); // Jptp 글자 상자
       drawn.add(label);
       // → 로직 이동: _markerBoxes()
@@ -673,16 +660,14 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: _drawPair
-  /// 목적: 반주기 P2P 두 지점에 빨간 점을 찍고 높은 쪽 옆에 문구를 적는다.
-  /// 인자: canvas — 그리기 도구
-  ///       frame — 축 틀과 값 옮기기
-  ///       values — 그린 시계열 (줄이기 전)
-  ///       result — 표본 주기를 가진 측정 결과
-  ///       at — (높은 쪽, 낮은 쪽) 첨자
-  ///       text — 적을 문구
-  ///       avoid — 피할 글자 상자. 없으면 null
-  /// 반환: 적은 글자 상자
+  /// 목적: 두 봉우리를 표시하고 저장 위치와 같은 대표 index로 라벨을 연결한다.
+  ///       anchorIndex가 없는 구버전은 기존 높은 봉우리에 연결한다. 배치 계산은 유지한다.
+  /// 인자: canvas — 그리기 도구, frame — 축 틀, values — 원본 시계열, result — 표본 속도
+  ///       at — 두 봉우리, text — 문구, avoid — 피할 상자, anchorIndex — 저장 대표 시점
+  /// 반환: 그린 라벨 상자
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   _Box _drawPair(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -691,6 +676,7 @@ class ReportChartRenderer {
     ({int high, int low}) at,
     String text, {
     _Box? avoid,
+    int? anchorIndex,
   }) {
     for (final index in <int>[at.low, at.high]) {
       // → 로직 이동: _drawMarker()
@@ -700,13 +686,14 @@ class ReportChartRenderer {
         frame.yOfValue(values[index]),
       );
     }
+    final anchor = anchorIndex ?? at.high; // 저장 위치와 같은 원본 시점
     // → 로직 이동: _drawSideLabel()
     return _drawSideLabel(
       canvas,
       frame,
       text,
-      anchorX: frame.xOfTime(at.high / result.sampleRate),
-      anchorY: frame.yOfValue(values[at.high]),
+      anchorX: frame.xOfTime(anchor / result.sampleRate),
+      anchorY: frame.yOfValue(values[anchor]),
       avoid: avoid,
     );
   }
@@ -861,7 +848,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-09-26 14:10:00 · 박건준
-  /// 수정: 2026-12-07 11:16:07 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: _drawAnnotations
   /// 목적: 원본 리포트가 소음 차트에 붙이는 표시 둘을 그린다.
   ///       - 평균 자리에 가로로 긋는 붉은 점선 한 줄. 평균을 낸 운행
@@ -882,7 +869,7 @@ class ReportChartRenderer {
   ///       spec — 그리는 축의 사양
   ///       values — 그린 시계열
   ///       result — 지표를 낼 측정 결과
-  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   void _drawAnnotations(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -911,9 +898,11 @@ class ReportChartRenderer {
         ? null
         : metrics.byKey(meanKey)?.value; // 평균 (그 축의 단위)
     if (mean != null) {
-      final span = _travelSpan(frame, result); // → 로직 이동: _travelSpan()
-      // → 로직 이동: _drawGuideLine()
-      _drawGuideLine(canvas, span.left, span.right, frame.yOfValue(mean));
+      // → 로직 이동: _evaluationSpans()
+      for (final span in _evaluationSpans(frame, result)) {
+        // → 로직 이동: _drawGuideLine()
+        _drawGuideLine(canvas, span.left, span.right, frame.yOfValue(mean));
+      }
     }
 
     final peak = peakKey == null
@@ -949,6 +938,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-20 15:02:44 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: _drawA95Band
   /// 목적: 진동 세 축 차트에 A95 를 붉은 가로 점선 두 줄로 표시한다. 0 을
   ///       가운데 두고 ±A95/2 높이에, 지표를 낸 운행 구간 시작부터 끝까지
@@ -960,10 +950,7 @@ class ReportChartRenderer {
   ///       frame — 축 틀과 값 옮기기
   ///       spec — 그리는 축의 사양
   ///       result — 지표와 운행 구간을 가진 측정 결과
-  /// 근거: 인용 — 원본 TUNE 리포트 H6N1AP65.pdf 2쪽. X 차트 점선이 ±2.4,
-  ///       수직 차트가 ±1.8 로 1쪽 A95(수평 4.8 · 수직 3.6)의 절반이고, 약
-  ///       6.5 ~ 40초(운행 구간)에만 그어져 있다. 2026-10-20 사용자 지시
-  ///       "운행구간 점선 표시 다시 살려주자. 점선은 가로로 길게"
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   void _drawA95Band(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -972,17 +959,22 @@ class ReportChartRenderer {
   ) {
     // → 로직 이동: ReportChartAxes.a95Of()
     final a95 = ReportChartAxes.a95Of(spec, result); // 그을 A95, 없으면 null
-    if (a95 == null || result.travelWindow == null) return;
-    final span = _travelSpan(frame, result); // → 로직 이동: _travelSpan()
+    if (a95 == null) return;
+    if (result.movingAnalysis == null && result.travelWindow == null) return;
+    // → 로직 이동: _evaluationSpans()
+    final spans = _evaluationSpans(frame, result); // 정지 구간은 점선도 연결하지 않는다
     final upper = frame.yOfValue(a95 / 2); // 위 점선 세로 자리
     final lower = frame.yOfValue(-a95 / 2); // 아래 점선 세로 자리
-    for (final y in <double>[upper, lower]) {
-      // → 로직 이동: _drawGuideLine()
-      _drawGuideLine(canvas, span.left, span.right, y);
+    for (final span in spans) {
+      for (final y in <double>[upper, lower]) {
+        // → 로직 이동: _drawGuideLine()
+        _drawGuideLine(canvas, span.left, span.right, y);
+      }
     }
   }
 
   /// 작성: 2026-10-22 17:40:00 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: _drawA95Label
   /// 목적: A95 점선 오른쪽 끝에 "A95" 를 적는다. 자리는 `placeA95Label()` 이
   ///       고른다(ptp · Jptp 글자 상자와 빨간 점을 피한다). 점선을 긋지 않는
@@ -992,8 +984,7 @@ class ReportChartRenderer {
   ///       spec — 그리는 축의 사양
   ///       result — 지표와 운행 구간을 가진 측정 결과
   ///       taken — 피할 상자 · 점 자리 (`_drawPeakToPeak()` 반환)
-  /// 근거: 인용 — 2026-10-22 리뷰 지시 "2쪽 "A95" 글자: 점선 오른쪽 끝으로
-  ///       옮긴다. 다른 글자 상자 · 표시점과 겹치지 않는 규칙을 그대로 쓴다"
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   void _drawA95Label(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -1003,8 +994,11 @@ class ReportChartRenderer {
   ) {
     // → 로직 이동: ReportChartAxes.a95Of()
     final a95 = ReportChartAxes.a95Of(spec, result); // 적을 A95, 없으면 null
-    if (a95 == null || result.travelWindow == null) return;
-    final span = _travelSpan(frame, result); // → 로직 이동: _travelSpan()
+    if (a95 == null) return;
+    if (result.movingAnalysis == null && result.travelWindow == null) return;
+    // → 로직 이동: _evaluationSpans()
+    final spans = _evaluationSpans(frame, result);
+    if (spans.isEmpty) return;
     // → 로직 이동: placeA95Label()
     final place = placeA95Label(
       frame: (
@@ -1013,7 +1007,7 @@ class ReportChartRenderer {
         right: frame.right,
         top: frame.top,
       ),
-      spanRight: span.right,
+      spanRight: spans.last.right,
       upperY: frame.yOfValue(a95 / 2),
       lowerY: frame.yOfValue(-a95 / 2),
       width: _widthOf(a95Label, tickLabelSize),
@@ -1112,30 +1106,40 @@ class ReportChartRenderer {
     return candidates.first;
   }
 
-  /// 작성: 2026-10-20 15:02:44 · 박건준
-  /// 함수: _travelSpan
-  /// 목적: 운행 구간 점선을 그을 가로 범위를 고른다. 지표를 낸 운행 구간
-  ///       (`MeasurementResult.travelWindow`)의 시작 · 끝 행 시각이고, 구간이
-  ///       없는 예전 결과는 차트 폭 전체다. 틀 밖으로 나가지 않게 자른다.
-  /// 인자: frame — 축 틀과 값 옮기기
-  ///       result — 운행 구간과 표본 주기를 가진 측정 결과
-  /// 반환: 왼쪽 · 오른쪽 끝 (포인트)
-  ({double left, double right}) _travelSpan(
+  /// 작성: 2026-12-08 10:51:36 · Codex
+  /// 함수: _evaluationSpans
+  /// 목적: A95 점선을 실제 평가 구간에만 긋는다. 중간 정지를 연결하지 않는다.
+  ///       구버전은 기존 단일 TravelWindow 범위를 유지한다.
+  /// 인자: frame — 축 틀, result — 유효 운행·표본 속도
+  /// 반환: 틀 안의 점선 범위 목록
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  List<({double left, double right})> _evaluationSpans(
     _ChartFrame frame,
     MeasurementResult result,
   ) {
-    final window = result.travelWindow; // 운행 구간, 예전 결과면 null
-    if (window == null) return (left: frame.left, right: frame.right);
-    final left = frame.xOfTime(
-      window.startIndex / result.sampleRate,
-    ); // 구간 시작 가로 자리
-    final right = frame.xOfTime(
-      window.endIndex / result.sampleRate,
-    ); // 구간 끝 가로 자리
-    return (
-      left: left.clamp(frame.left, frame.right).toDouble(),
-      right: right.clamp(frame.left, frame.right).toDouble(),
-    );
+    final moving = result.movingAnalysis; // 새 분석, 없으면 이전 구간
+    final window = result.travelWindow; // 구버전 경계
+    if (moving == null && window == null) {
+      return [(left: frame.left, right: frame.right)];
+    }
+    final ranges = moving != null
+        ? [for (final run in moving.runs) (run.startIndex, run.endIndex)]
+        : window == null
+        ? <(int, int)>[]
+        : [(window.startIndex, window.endIndex)];
+    return [
+      for (final (start, end) in ranges)
+        (
+          left: frame
+              .xOfTime(start / result.sampleRate)
+              .clamp(frame.left, frame.right)
+              .toDouble(),
+          right: frame
+              .xOfTime(end / result.sampleRate)
+              .clamp(frame.left, frame.right)
+              .toDouble(),
+        ),
+    ];
   }
 
   /// 작성: 2026-10-20 15:02:44 · 박건준

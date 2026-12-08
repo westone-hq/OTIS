@@ -266,19 +266,20 @@ class ReportMetrics {
   }
 
   /// 작성: 2026-09-15 21:14:33 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: from
-  /// 목적: 측정 결과 하나에서 표 열 행을 만든다. 값을 낼 수 있는 항목만
-  ///       채우고 나머지는 비운 채로 둔다. 소음 평균은 진동 · 소음 최대와
-  ///       같은 운행 구간(`MeasurementResult.travelWindow`)에서 낸다.
-  ///       구간을 정하지 못한 결과는 비우고, 구간이 들어가기 전 예전 결과는
-  ///       예전처럼 측정 전체에서 낸다.
-  /// 인자: result — 변환이 끝난 측정 결과
-  /// 반환: 채울 수 있는 만큼 채운 지표 열 개
+  /// 목적: 저장된 최대값·위치로 표를 만든다. 새 기록의 소음 평균은 유효 운행만 사용한다.
+  ///       구버전 평균·최대·신호등은 기존 저장값과 구간 규칙을 유지한다.
+  ///       기준 숫자·단위·반올림·거리 문장과 PDF 행 배치는 변경하지 않는다.
+  /// 인자: result — 측정 결과
+  /// 반환: 최대·A95·운행 지표
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static ReportMetrics from(MeasurementResult result) {
     // → 로직 이동: _noiseInTravel()
     final noiseRange = _noiseInTravel(result); // 평균 낼 소음, 못 내면 null
-    final noiseAverage = noiseRange == null
+    final noiseAverage = result.movingAnalysis != null
+        ? result.movingAnalysis!.noiseAverage
+        : noiseRange == null
         ? null
         // → 로직 이동: _withoutWarmupZeros()
         : _average(_withoutWarmupZeros(noiseRange)); // 소음 평균 (dBA)

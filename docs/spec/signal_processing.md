@@ -3,6 +3,51 @@
 코드는 `lib/domain/analysis/`(격자 → 지표), `lib/domain/dsp/`(필터 부품),
 수치는 `lib/domain/config/capture_config.dart` 에 있다.
 
+## 유효 운행별 peak 분석 (2026-12-08)
+
+근거: **2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함**.
+사용자 확인: 가장 긴 한 운행 대신 **모든 유효 운행을 독립 평가**한다.
+
+- `Kinematics`의 적분·total·최대 속도·하부층 기준 위치 수식은 변경하지 않는다.
+  peak 선택에만 `MovingPeakAnalysis`를 적용한다. 층 입력으로 m를 추정하지 않는다.
+- 원래 속도의 절댓값 0.05m/s 이상에서 진입, 0.03m/s 미만에서 이탈한다.
+  정지·방향 반전·비유한 속도/위치는 구간을 끊는다. 운행을 이어 붙이지 않는다.
+- 구간 양 끝에서 200ms를 안쪽으로 제외하고, 기록 양 끝 1초도 보호한다.
+  남은 구간이 최소 1초·누적 이동량 0.5m를 모두 충족해야 유효하다.
+  시작 보호 뒤 속도 0.03m/s 미만이 연속 1초 확인된 다음부터 평가를 허용한다.
+  잘린 시작 충격으로 적분 속도 기준이 돌아오지 않으면 위치를 제시하지 않는다.
+  이를 위해 적분·total을 보정하거나 위치를 덮어쓰지 않는다.
+  `CaptureConfig.analysis*`에 상수를 모았다. 0.05는 기존 정지 속도 오차
+  0.022m/s보다 두 배 이상인 문턱이며 나머지는 재현 검증을 위한 운용값이다.
+  ISO가 정한 속도/최소 거리/보호 시간이 아니다. 실제 저속 운행·문 소음
+  경계는 현장 원본과 실기기로 추가 확인해야 한다.
+- X/Y ptp·소음 최대·X/Y/Z A95·3쪽 acc peak는 이 공통 유효 운행에서 선택한다.
+  Z ptp는 각 운행 안 정속, Jptp는 그 밖 가감속의 하위 영역을 유지한다.
+  영역 판별은 원래 평활 가속도의 해당 부분에서 하며 필터를 다시 걸지 않는다.
+  Jptp의 정지 전후 400ms 확장은 새 분석에 적용하지 않는다.
+- A95는 각 유효 운행의 반주기 P2P 후보를 합친 **최근접 순위 95백분위**다.
+  정지 후보, 구간 사이 가짜 반주기, 구간별 A95의 평균은 쓰지 않는다.
+  소음 0은 결측이며 새 소음 평균도 유효 운행 표본만 사용한다.
+- 최대 P2P는 같은 운행 안 이웃 반주기 두 봉우리로 구성한다. 위치 대표 시점은
+  절댓값 큰 봉우리, 동률은 앞 봉우리다. index·원래 pos·운행 번호를 최대값과
+  함께 저장해 앱·PDF에서 다시 검색하지 않는다. 소음 동률은 첫 시점이다.
+- `movingAnalysis` 버전 1: `runs`, `peaks`(value/index/firstIndex/secondIndex/
+  runNumber/positionM), 각 축 `a95`, 운행별 `zones`, `noiseAverage`를 저장한다.
+  구간이 없으면 필드는 존재하되 목록·선택이 비어 있고 지표는 null이다.
+  앱은 `위치 정보 없음 — 유효한 운행 구간이 없습니다.`로 안내한다.
+- 분석 필드가 없는 구버전 결과·PDF 캐시는 자동 재분석하지 않는다.
+  구버전 표시점은 이전 `TravelWindow`/`MotionZones` 방식이다. 새 기록의
+  `travelWindow`는 호환·진단용 바깥 경계이며 실제 새 분석 범위가 아니다.
+- `signalConditioning`과 `meta.txt`에 `MovingPeakAnalysis.methodLabel`을 남기고
+  진단 파일에 유효 운행 수·경계·peak 운행 번호/index/pos를 적는다.
+  정속 부족, 마이크 미측정에도 임의 최대값을 채우지 않는다.
+
+승인된 UI/판정 변경: 결과 평균 세 행과 목록 평균 문구를 제거한다.
+목록 정상/초과는 **X/Y/Z ptp·소음 최대 네 항목의 기존 적색 기준**으로 통일한다.
+A95는 계산·저장·PDF 점선에 남지만 목록 판정에는 넣지 않는다.
+황색·적색 기준 숫자, 파일명 규칙, PDF 좌표·크기는 유지한다.
+새 구간으로 최대값이 달라지면 실제 신호등·경고도 달라질 수 있다.
+
 ## 현장 입력 항목 (2026-12-03)
 
 홈 입력은 제번 · 현장명 · 최하층/최상층 · 추가 참고사항(선택)이다.
@@ -39,9 +84,9 @@ GridResampler.resample()        256Hz 격자, 두 센서가 겹친 구간 앞뒤
                가속도 차트(표시용)             가속도 → 10Hz 4차 버터워스 양방향
             5. 주파수 가중 (RideWeighting)   X·Y Wd, Z 1Hz 고역(2차, 양방향) + Wk
                기종 응답 보정 (DeviceResponse)  Z 만, 보정 표에 있는 기종만 (갤럭시 S22 SM-S901…: 2차 25Hz 저역 양방향)
-            6. 운행 구간 (TravelWindow)      출발 · 정지 0.5 m 제외, 운행 1 m 이하면 실패
-            7. 반주기 P2P (HalfCycle)        구간 안 최대 P2P · A95, 구간 안 소음 최대 · 평균
-            8. 정속 · 가감속 (MotionZones)   수직 최대 = 정속 구간 최대, Jptp = 가감속 구간 최대
+            6. 유효 운행 (MovingPeakAnalysis)  속도·지속·이동량·경계 보호로 모든 운행 분리
+            7. 반주기 P2P (HalfCycle)          운행별 후보 중 최대, 모든 유효 후보 A95
+            8. 정속 · 가감속 (MotionZones)     각 운행 안 Z 최대/Jptp, 정지 확장 없음
 ```
 
 - **설정 상수**: `CaptureConfig` 의 `conditionedRateHz`(100) ·
@@ -54,6 +99,8 @@ GridResampler.resample()        256Hz 격자, 두 센서가 겹친 구간 앞뒤
   `RecordOutcome.conditioningCause` 로 가른다 — 격자가 기준선 구간보다 짧으면
   `ConditioningFailure.gridTooShort`(측정 화면이 "N초 이상 측정" 안내),
   설정 오류면 `invalidConfig`. 실패해도 `raw.txt` 는 이미 써 두어 남는다.
+- 아래 `zones(...jpad400ms)` 및 단일 구간 지표 설명은 **12월 8일 이전 분석 형식**이다.
+  새 기록의 실제 평가 정보는 위 `movingAnalysis` 설명을 따른다.
 - **meta.txt**: 기존 집계 뒤에 `conditioning` · `baselineX/Y/Zmg` ·
   `baselineStdX/Y/Zmg`(기준선 구간 모표준편차, 판정에 안 씀) ·
   `conditionedRateHz` · `conditionedRowCount` 줄을 덧붙인다. 실패면

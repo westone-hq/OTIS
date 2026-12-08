@@ -90,17 +90,14 @@ List<GridSample> _fixtureRows() {
 }
 
 /// 작성: 2026-09-15 14:32:07 · 박건준
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: _trapezoid
-/// 목적: 승강기 한 번 운행을 흉내 낸 사다리꼴 속도 프로파일을 격자 행으로
-///       만든다. 가속 · 정속 · 감속 세 구간이고, 수직 진동에만 값이 있다.
-///       실측이 아니라 합성 입력이며, Dart 계산이 파이썬 프로토타입과
-///       같은 값을 내는지 확인하는 데만 쓴다. 회귀 기준은 실측
-///       데이터(`_fixtureRows()`)가 갖는다.
-/// 반환: 격자 행 8,942개 (256Hz 로 약 34.9초)
-/// 식: 가속 구간 길이 = 최대속도 / 가속도
-///     가속 구간 이동량 = 최대속도² / (2 x 가속도)
-///     정속 구간 길이 = (운행 거리 - 가속·감속 이동량) / 최대속도
-List<GridSample> _trapezoid() {
+/// 목적: 가감속·정속의 합성 격자를 만든다. 적분 시험의 기존 입력은 유지한다.
+///       peak 평가 시험은 initialRest로 앞 3초 정지를 추가해 시작 기준을 확인한다.
+/// 인자: initialRest — 3초 정지 추가 여부
+/// 반환: 256Hz 격자, 기본 8942행·정지 추가 시 9710행
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+List<GridSample> _trapezoid({bool initialRest = false}) {
   const fs = 256.0; // 샘플레이트 (Hz)
   const peak = 1.75; // 최대 속도 (m/s)
   const acc = 0.8; // 가·감속도 (m/s²)
@@ -116,7 +113,10 @@ List<GridSample> _trapezoid() {
   final cruiseRows = (cruiseSeconds / dt).round(); // 정속 구간 행 수
 
   const mgPerMetersPerSecondSquared = 1 / 9.80665e-3; // m/s² → mg 환산 계수
-  final rows = <GridSample>[]; // 만들어 쌓을 격자 행
+  final rows = <GridSample>[
+    if (initialRest)
+      ...List.filled(768, const GridSample(xMg: 0, yMg: 0, zMg: 0)),
+  ]; // peak 시험은 시작 전 3초 정지를 포함하고 적분 시험 원본은 유지한다
   // 같은 가속도(m/s²)로 count 행을 rows 끝에 붙이는 지역 함수
   void push(double accelMps2, int count) {
     final zMg = accelMps2 * mgPerMetersPerSecondSquared; // 수직 진동값 (mg)
@@ -155,15 +155,14 @@ final _shortRows = List<GridSample>.filled(
 );
 
 /// 작성: 2026-10-15 16:50:04 · 박건준
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: _rideWithNoise
-/// 목적: 사다리꼴 운행(`_trapezoid()`)에 소음을 얹은 격자 행을 만든다.
-///       운행 구간(출발 · 정지 0.5 m 제외)이 생기는 입력이라 구간 안 ·
-///       밖 소음을 나눠 볼 수 있다. 256Hz 에서 0.5 m 는 출발 뒤 약 1.12초
-///       (286행)다.
-/// 인자: noise — 행 첨자마다 소음 (dBA)
-/// 반환: 격자 행 8,942개
+/// 목적: 시작 정지가 있는 운행에 소음을 얹어 구간 안/밖 최대를 비교한다.
+/// 인자: noise — 첨자별 dBA
+/// 반환: 시작 정지 포함 합성 격자
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 List<GridSample> _rideWithNoise(double Function(int index) noise) {
-  final ride = _trapezoid(); // 소음 없는 운행
+  final ride = _trapezoid(initialRest: true); // 시작 정지를 확인할 수 있는 운행
   return <GridSample>[
     for (var i = 0; i < ride.length; i++)
       GridSample(
@@ -207,7 +206,7 @@ Map<String, dynamic> _expectedReference() =>
         as Map<String, dynamic>;
 
 /// 작성: 2026-09-15 13:08:37 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
 /// 목적: 캡처 결과를 측정 결과 모델로 바꾸는 변환을 시험한다.
 ///       - 진동 시계열과 샘플레이트가 제대로 옮겨지는지
@@ -220,6 +219,7 @@ Map<String, dynamic> _expectedReference() =>
 ///       - 환산 실패와 행 부족을 삼키지 않고 그대로 올리는지
 ///       - 실측 기준 데이터에서 파생 물리량이 프로토타입과 같은 값을
 ///         내는지
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   test('삭제한 현장 항목 없이도 기준 기록의 모든 계산값과 차트 시계열이 유지된다', () {
     final before = _conditionedReference();
@@ -305,7 +305,7 @@ void main() {
 
     for (final down in [false, true]) {
       test('X·Y 최대 위치는 각 축의 최대 P2P 시점을 쓴다 (${down ? '하강' : '상승'})', () {
-        final ride = _trapezoid();
+        final ride = _trapezoid(initialRest: true);
         final rows = <GridSample>[
           for (var i = 0; i < ride.length; i++)
             GridSample(
@@ -746,16 +746,17 @@ void main() {
 
     test('격자가 실어 온 소음을 그대로 옮기고 최대는 운행 구간 안에서 센다', () {
       // 출발 직후(100행, 0.5 m 전)의 70 dBA 는 구간 밖이라 최대에 들지 않는다
+      final rows = _rideWithNoise(
+        (i) => i == 100 ? 70.0 : (i == 4000 ? 52.0 : 44.0),
+      );
       final model = MeasurementAssembler.assemble(
-        grid: _grid(
-          _rideWithNoise((i) => i == 100 ? 70.0 : (i == 4000 ? 52.0 : 44.0)),
-        ),
+        grid: _grid(rows),
         site: _site,
         id: 'id',
         measuredAt: measuredAt,
       ).result!; // 변환된 측정 결과
 
-      expect(model.noiseSeries.length, 8942);
+      expect(model.noiseSeries.length, rows.length);
       expect(model.noiseSeries[100], 70.0, reason: '시계열은 자르지 않는다');
       expect(model.travelWindow!.startIndex, greaterThan(100));
       expect(model.noiseMax, closeTo(52.0, 1e-9));
@@ -974,9 +975,17 @@ void main() {
         expect(model.speedSeries.last, closeTo(0.0, 1e-9));
       });
 
-      test('앱과 같은 길로 낸 지표가 SciPy 재계산 값과 같다', () {
+      test('SciPy 운동량은 유지하고 peak는 새 운행 구간 회귀값과 같다', () {
         final model = _conditionedReference(); // 앱과 같은 길로 만든 결과
         final expected = _expectedReference(); // SciPy 기대값
+        final movingExpected =
+            (jsonDecode(
+                      File(
+                        'test/fixtures/moving_peak_expected_metrics.json',
+                      ).readAsStringSync(),
+                    )
+                    as Map)['ride_reference']
+                as Map;
 
         expect(model.sampleRate, 100.0);
         expect(model.travelWindow!.startIndex, expected['startIndex']);
@@ -1000,13 +1009,20 @@ void main() {
         }.entries) {
           expect(
             entry.value,
-            closeTo((expected[entry.key] as num).toDouble(), 1e-6),
+            closeTo(
+              ((entry.key == 'distance' || entry.key == 'maxSpeed'
+                          ? expected[entry.key]
+                          : movingExpected[entry.key])
+                      as num)
+                  .toDouble(),
+              1e-6,
+            ),
             reason: entry.key,
           );
         }
         expect(
           ReportMetrics.from(model).noiseAvg.value,
-          closeTo((expected['noiseAvg'] as num).toDouble(), 1e-6),
+          closeTo((movingExpected['noiseAvg'] as num).toDouble(), 1e-6),
         );
       });
 
@@ -1039,7 +1055,9 @@ void main() {
           );
         }
         expect(metrics.noiseAvg.value!, closeTo(45.5, 1.5));
-        expect(metrics.noiseMax.value!, closeTo(48.7, 1.5));
+        // 운행 전용 속도/시간 경계로 바뀌어 기존 0.5m 제외 구간과 다르다.
+        // 정지 구간은 제외하되 실제 감속 중인 40.05초 소음은 포함한다.
+        expect(metrics.noiseMax.value!, closeTo(50.3524, 1e-6));
         expect(metrics.maxSpeed.value!, closeTo(1.75, 1.75 * 0.01));
         expect(metrics.travelDistance.value!, closeTo(57.3, 57.3 * 0.01));
       });

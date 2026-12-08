@@ -21,11 +21,11 @@ MeasurementResult _without(MeasurementResult result, Iterable<String> keys) {
 }
 
 /// 작성: 2026-12-03 14:37:08 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
 /// 목적: 표와 앱의 Peak 값 · 위치 일치, 결측 호환, Jptp 구분을 검사한다.
 ///       앱 위치의 `pos` 이름과 1쪽 거리 문장의 기존 표기를 구분한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   final reference = assembleRecord(
     rideReferencePath,
@@ -146,7 +146,7 @@ void main() {
     }
   });
 
-  test('소음은 운행 구간 밖 더 큰 소음을 제외하고 구간 안 첫 최대에 점을 찍는다', () {
+  test('구버전 소음은 기존 단일 구간 안 첫 최대를 다시 찾는다', () {
     final window = reference.travelWindow!; // 소음 지표를 낸 운행 구간
     final values = List<double>.filled(
       reference.noiseSeries.length,
@@ -155,7 +155,7 @@ void main() {
     values[0] = 99;
     values[window.startIndex + 5] = 70;
     values[window.startIndex + 10] = 70;
-    final result = reference.copyWith(
+    final result = _without(reference, ['movingAnalysis']).copyWith(
       noiseSeries: values,
       noiseMax: 70,
       noiseMaxPositionM: 0,

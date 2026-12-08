@@ -7,7 +7,7 @@ import 'package:vibration_checker/adapter/storage/meta_writer.dart';
 import 'package:vibration_checker/domain/analysis/device_response.dart';
 import 'package:vibration_checker/domain/analysis/kinematics.dart';
 import 'package:vibration_checker/domain/analysis/measurement_assembler.dart';
-import 'package:vibration_checker/domain/analysis/motion_zones.dart';
+import 'package:vibration_checker/domain/analysis/moving_peak_analysis.dart';
 import 'package:vibration_checker/domain/analysis/ride_weighting.dart';
 import 'package:vibration_checker/domain/analysis/signal_conditioner.dart';
 import 'package:vibration_checker/domain/auth/login_session.dart';
@@ -266,7 +266,7 @@ class MeasurementRecorder {
   static const int _minimumSamples = 2;
 
   /// 작성: 2026-10-04 13:29:41 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: record
   /// 목적: 측정 한 건을 저장한다. 순서대로 진행한다.
   ///       1. 현장 정보와 표본 수를 확인한다. 모자라면 파일을 만들기
@@ -293,7 +293,7 @@ class MeasurementRecorder {
   ///          + `Kinematics.kinematicsMethodLabel` +
   ///          `Kinematics.jerkMethodLabel` +
   ///          `Kinematics.accelChartMethodLabel` +
-  ///          `MotionZones.methodLabel` + `noiseMethodLabel()`)
+  ///          `MovingPeakAnalysis.methodLabel` + `noiseMethodLabel()`)
   ///          과 거치 방향을 실어
   ///          저장소에 저장한다. 로그인한
   ///          작업자(성명 · 사번 · 업체명 · 관리팀)도 이 시점 값을 함께 싣는다
@@ -321,7 +321,7 @@ class MeasurementRecorder {
   ///       모르면 null(보정 없음)
   /// 반환: 저장 결과. 파일을 쓰다 난 예외는 `RecordFailure.ioError` 로
   ///       바꿔 돌려준다
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static Future<RecordOutcome> record({
     required GridResampler resampler,
     required SiteInfo? site,
@@ -477,7 +477,7 @@ class MeasurementRecorder {
               '+${Kinematics.kinematicsMethodLabel}'
               '+${Kinematics.jerkMethodLabel}'
               '+${Kinematics.accelChartMethodLabel}'
-              '+${MotionZones.methodLabel}'
+              '+${MovingPeakAnalysis.methodLabel}'
               // → 로직 이동: noiseMethodLabel()
               '+${noiseMethodLabel(noiseSampleRateHz)}',
         ),

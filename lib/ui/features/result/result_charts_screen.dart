@@ -69,13 +69,14 @@ class _ResultChartsScreenState extends State<ResultChartsScreen> {
   }
 
   /// 작성: 2026-10-27 14:00:00 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: build
   /// 목적: 그래프 화면을 그린다. 읽는 중이면 진행 표시, 못 찾았으면 안내
   ///       박스, 그 밖에는 어느 측정인지(`MeasurementNaming.title()`) 한 줄과
   ///       그래프 여섯 장을 쌓는다.
   /// 인자: context — 이 화면이 어디에 놓이는지 알려주는 값
   /// 반환: 그래프 화면 전체를 담는 `Scaffold` 위젯
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   @override
   Widget build(BuildContext context) {
     final result = _result; // 그릴 측정 결과, 없으면 null
@@ -101,6 +102,13 @@ class _ResultChartsScreenState extends State<ResultChartsScreen> {
                   style: AppText.bodyBold,
                 ),
                 const SizedBox(height: AppDims.gap2),
+                if (result.movingAnalysis != null &&
+                    result.movingAnalysis!.runs.isEmpty)
+                  const AppNotice(
+                    icon: Icons.info_outline,
+                    message: '위치 정보 없음 — 유효한 운행 구간이 없습니다.',
+                    tone: NoticeTone.caution,
+                  ),
                 // → 로직 이동: ResultCharts.build()
                 ResultCharts(result: result),
               ],

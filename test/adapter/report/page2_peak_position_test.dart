@@ -18,18 +18,23 @@ import '../../support/pdf_probe.dart';
 import '../../support/reference_records.dart';
 
 /// 작성: 2026-12-07 11:16:07 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: _edgeRecord
 /// 목적: ptp · Jptp · 소음 최대가 오른쪽 끝에 모인 배치 경계를 재현한다.
 /// 인자: base — 시계열 길이 · 표본 속도를 유지할 기준 기록
 /// 반환: 배치 검사 전용 가상 기록. 제품의 계산 결과를 덮어쓰지 않는다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 MeasurementResult _edgeRecord(MeasurementResult base) {
   final count = base.xSeries.length; // 공통 시간축 길이를 유지한다
   final wave = List.generate(count, (i) => i.isEven ? 1.0 : -1.0);
   // 봉우리 바로 옆 골을 갖는 시험 파형
   wave[count - 12] = 9;
   wave[count - 8] = 12;
-  return base.copyWith(
+  final legacy = MeasurementResult.fromMap(
+    base.toMap()..remove('movingAnalysis'),
+  );
+  // 수동 파형 배치 시험은 저장된 실제 peak를 상속하지 않는 구버전 형식이다.
+  return legacy.copyWith(
     xSeries: wave,
     ySeries: wave,
     zSeries: wave,
@@ -65,9 +70,10 @@ MeasurementResult _edgeRecord(MeasurementResult base) {
 }
 
 /// 작성: 2026-12-07 11:16:07 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
 /// 목적: 2쪽 위치 문구 · 앱/표 일치 · 결측 호환과 긴 라벨의 실제 배치를 검사한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final base = assembleRecord(rideReferencePath).result!; // 기존 실측 조립 경로

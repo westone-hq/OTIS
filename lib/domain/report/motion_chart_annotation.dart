@@ -61,18 +61,14 @@ class MotionChartAnnotation {
   });
 
   /// 작성: 2026-12-06 19:04:54 · Codex
-  /// 수정: 2026-12-07 10:46:00 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: from
-  /// 목적: acc 절댓값 최대와 같은 시각의 위치를 고른다. 속도는 절댓값으로
-  ///       자리를 찾고 실제 부호의 곡선에 연결한다. 운행 거리 라벨은 pos의
-  ///       마지막 유효 표본에 연결한다. 위치 곡선이 내려가면 total은 실제 점과
-  ///       분리한 요약으로 표시해 0m 도착 위치와 혼동하지 않게 한다. 저장된
-  ///       운전 방향과 위치는 바꾸지 않는다. 두 지표 문구는 1쪽 표와 같다.
-  ///       교점 위치만 공통 `pos` 문구를 쓰며 total · max는 유지한다.
+  /// 목적: 새 기록의 acc는 저장한 유효 운행 peak만 표시한다. 구간 없음은 표시하지 않는다.
+  ///       구버전 acc는 기존 전체 검색이다. total·최대 속도 값과 검색은 유지한다.
+  ///       pos는 같은 첨자의 원래 하부층 기준 위치를 기존 형식으로 쓴다.
   /// 인자: result — 저장된 측정 결과
-  /// 반환: 실제로 있는 데이터만 포함한 주석 계획
-  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
-  ///       2026-12-06 OTIS 메일 7번 첨부 그림 및 하강 total 분리 요청.
+  /// 반환: 3쪽 표시 계획
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static MotionChartAnnotation from(MeasurementResult result) {
     final labels = <String, List<MotionChartLabel>>{}; // 축별 표시 계획
     final rate = result.sampleRate; // 모든 시계열의 공통 표본 속도 (Hz)
@@ -84,8 +80,13 @@ class MotionChartAnnotation {
         labels: {},
       );
     }
+    final saved = result.movingAnalysis?.peaks['acc']; // 원래 운행 안에서 선택한 최대
     // → 로직 이동: _absolutePeakIndex()
-    final acc = _absolutePeakIndex(result.accelSeries); // abs 최대, 동률이면 앞쪽
+    final acc = result.movingAnalysis == null
+        ? _absolutePeakIndex(result.accelSeries)
+        : saved != null && saved.index < result.accelSeries.length
+        ? saved.index
+        : null; // 새 기록의 구간 없음은 전체 검색으로 대체하지 않는다
     double? position; // peak 시각의 실제 위치 (m)
     if (acc != null) {
       labels['acc'] = [MotionChartLabel(acc, 'peak')];

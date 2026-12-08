@@ -4,6 +4,7 @@ import 'package:vibration_checker/adapter/storage/evimp_writer.dart';
 import 'package:vibration_checker/adapter/storage/text_file_writer.dart';
 import 'package:vibration_checker/domain/analysis/kinematics.dart';
 import 'package:vibration_checker/domain/analysis/motion_zones.dart';
+import 'package:vibration_checker/domain/analysis/moving_peak_analysis.dart';
 import 'package:vibration_checker/domain/analysis/ride_weighting.dart';
 import 'package:vibration_checker/domain/analysis/signal_conditioner.dart';
 import 'package:vibration_checker/domain/capture/grid_resampler.dart';
@@ -305,19 +306,14 @@ class MetaWriter {
   }
 
   /// 작성: 2026-10-15 16:50:04 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: encodeTravelMeta
-  /// 목적: 주파수 가중과 운행 구간을 집계 파일 끝에 덧붙일 문자열로 만든다.
-  ///       지표는 가중한 시계열의 운행 구간 안에서 내므로, 리포트 값이
-  ///       어느 구간에서 나왔는지 집계 파일만 보고 알 수 있어야 한다.
-  ///       - 가중 방식 한 줄 — 수치는 실제로 쓴 상수에서 옮긴다
-  ///       - 휴대폰 제조사 · 기종과 기종 응답 보정(2026-10-22)
-  ///       - 운행 구간 시작 · 끝 (초, m). 정하지 못했으면 그 사유 한 줄
-  ///       - 정속 구간 판정 방식과 시작 · 끝 (초), Jptp 넓힘이 기록 끝에
-  ///         막혔는지. 정하지 못했으면 그 사유
-  ///       - 운행 끝부터 기록 끝까지 (초). 1초 미만이면 주석 한 줄
-  /// 인자: result — 지표를 낸 측정 결과
-  /// 반환: 빈 줄로 시작해 줄바꿈 문자로 끝나는 집계 문자열
+  /// 목적: 새 기록의 실제 유효 운행 경계·선택 번호·index·위치를 진단에 남긴다.
+  ///       TravelWindow는 이전 바깥 경계임을 구별하고 구버전 진단은 유지한다.
+  ///       Z 영역은 선택한 운행의 요약이며 모든 구간은 movingAnalysis에 보존된다.
+  /// 인자: result — 측정 결과
+  /// 반환: CRLF로 끝나는 집계 문자열
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static String encodeTravelMeta(MeasurementResult result) {
     final buffer = StringBuffer(lineEnding); // 앞 집계와 빈 줄로 나눈다
     // 한 줄을 쓰고 줄바꿈 문자를 붙인다
@@ -349,12 +345,32 @@ class MetaWriter {
       line('travelWindowStartM: ${fixed(window.startM)}');
       line('travelWindowEndM: ${fixed(window.endM)}');
     }
-    line(
-      '# 진동 · 소음 지표는 위 가중 뒤 시계열의 운행 구간(출발 · 정지 '
-      '${CaptureConfig.travelEdgeExclusionM}m 제외) 안에서 낸다.',
-    );
+    final moving = result.movingAnalysis; // 새 기록의 실제 평가 구간
+    if (moving == null) {
+      line(
+        '# 진동 · 소음 지표는 출발 · 정지 ${CaptureConfig.travelEdgeExclusionM}m 제외 구간이다.',
+      );
+    } else {
+      line('movingPeaks: ${MovingPeakAnalysis.methodLabel}');
+      line('# travelWindow는 과거 방식의 바깥 경계이며 새 peak 평가 경계가 아니다.');
+      line('validRunCount: ${moving.runs.length}');
+      for (final run in moving.runs) {
+        line(
+          'validRun${run.number}: ${fixed(run.startIndex / result.sampleRate)}..'
+          '${fixed(run.endIndex / result.sampleRate)}s',
+        );
+      }
+      for (final entry in moving.peaks.entries) {
+        final peak = entry.value; // 같은 후보의 값·시점·위치
+        line('${entry.key}PeakRun: ${peak.runNumber}');
+        line('${entry.key}PeakIndex: ${peak.index}');
+        line('${entry.key}PeakPositionM: ${fixed(peak.positionM)}');
+      }
+    }
     final zones = result.motionZones; // 정속 · 가감속 구간, 못 정했으면 null
-    line('zones: ${MotionZones.methodLabel}');
+    line(
+      'zones: ${moving == null ? MotionZones.methodLabel : 'per-run, no stationary padding'}',
+    );
     if (zones == null) {
       line('zonesFailureReason: ${result.motionZonesFailure}');
     } else {

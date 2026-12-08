@@ -151,9 +151,11 @@ List<double> _conditionNoise(List<double> noise) {
 }
 
 /// 작성: 2026-10-07 01:44:43 · 박건준
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
 /// 목적: 지표 계산 전 신호 처리가 SciPy 1.18.1 과 같은 결과를 내는지
 ///       시험한다.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   test('40Hz 4차 버터워스 계수가 SciPy butter() 와 1e-8 이내로 맞는다', () {
     final sections = _defaultSections(); // 설계한 2차 구간
@@ -295,7 +297,7 @@ void main() {
     );
   });
 
-  test('실측 입력을 처리 · 가중해 조립한 지표가 SciPy 재계산 값과 맞는다', () {
+  test('실측 전처리·운동량 SciPy 값은 유지하고 peak는 새 운행 구간으로 평가', () {
     // 기대값은 gen_conditioning_fixtures.py --weighting 이 같은 입력을 앱과
     // 같은 길(신호 처리 → 운동 → 가중 → 운행 구간 → 반주기 P2P)로 계산한
     // 값이다. 2026-10-07 오티스폰 비교 때의 값(전체 구간 최대 − 최소)은
@@ -326,6 +328,14 @@ void main() {
     ); // 조립 결과
     expect(assembled.isSuccess, isTrue, reason: assembled.failureReason);
     final r = assembled.result!; // 측정 결과
+    final movingExpected =
+        (jsonDecode(
+                  File(
+                    'test/fixtures/moving_peak_expected_metrics.json',
+                  ).readAsStringSync(),
+                )
+                as Map)['dev_20261006']
+            as Map;
     expect(r.sampleRate, 100.0);
     expect(r.travelWindow!.startIndex, expected['startIndex']);
     expect(r.travelWindow!.endIndex, expected['endIndex']);
@@ -342,7 +352,14 @@ void main() {
     }.entries) {
       expect(
         entry.value,
-        closeTo((expected[entry.key] as num).toDouble(), 1e-6),
+        closeTo(
+          ((entry.key == 'distance' || entry.key == 'maxSpeed'
+                      ? expected[entry.key]
+                      : movingExpected[entry.key])
+                  as num)
+              .toDouble(),
+          1e-6,
+        ),
         reason: entry.key,
       );
     }

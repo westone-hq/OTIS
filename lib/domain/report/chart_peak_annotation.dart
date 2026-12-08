@@ -45,14 +45,14 @@ class ChartPeakAnnotation {
   });
 
   /// 작성: 2026-12-03 14:34:12 · Codex
-  /// 수정: 2026-12-07 10:46:00 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: forAxis
-  /// 목적: 기존 PDF 표시점 선택 함수를 사용해 최대값 주석을 만든다.
-  ///       측정값이나 표시점이 없으면 주석도 만들지 않는다.
-  ///       최대값의 저장 위치에만 공통 `pos` 문구를 붙이며 Jptp는 유지한다.
-  /// 인자: spec — 그래프 축, result — 저장된 측정 결과
-  /// 반환: 최대 주석과 Z의 Jptp 주석. 속도 · 위치 축은 빈 목록이다.
-  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+  /// 목적: 앱 최대 라벨·두 표시점·위치를 제품 공통 선택에서 읽는다.
+  ///       새 기록의 연결점은 저장 위치와 같은 대표 index다. 구버전 연결점은 유지한다.
+  ///       Z Jptp에는 위치 문구를 붙이지 않으며 pos 숫자 형식은 변경하지 않는다.
+  /// 인자: spec — 축, result — 측정 결과
+  /// 반환: 표시 가능한 최대·Jptp 주석 목록
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static List<ChartPeakAnnotation> forAxis(
     ChartAxisSpec spec,
     MeasurementResult result,
@@ -111,7 +111,10 @@ class ChartPeakAnnotation {
             value: value,
             positionM: position,
             indices: List.unmodifiable(indices),
-            anchorIndex: pair?.high ?? noiseIndex,
+            anchorIndex:
+                result.movingAnalysis?.peaks[spec.key]?.index ??
+                pair?.high ??
+                noiseIndex,
             isTransient: false,
             label: '$text$positionText',
           ),
@@ -131,7 +134,8 @@ class ChartPeakAnnotation {
             value: result.zJptp!,
             positionM: null,
             indices: List.unmodifiable(<int>{pair.low, pair.high}),
-            anchorIndex: pair.low,
+            anchorIndex:
+                result.movingAnalysis?.peaks['jptp']?.index ?? pair.low,
             isTransient: true,
             label: 'Jptp ${result.zJptp!.toStringAsFixed(1)}milli-G',
           ),

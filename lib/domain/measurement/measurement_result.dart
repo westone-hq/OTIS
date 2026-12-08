@@ -1,20 +1,23 @@
 import 'dart:convert';
 
 import 'package:vibration_checker/domain/analysis/motion_zones.dart';
+import 'package:vibration_checker/domain/analysis/moving_peak_analysis.dart';
 import 'package:vibration_checker/domain/analysis/signal_conditioner.dart';
 import 'package:vibration_checker/domain/analysis/travel_window.dart';
 import 'package:vibration_checker/domain/config/capture_config.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
 
 /// 작성: 2026-07-03 15:21:58 · 박건준
-/// 수정: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 클래스: MeasurementResult
-/// 목적: 측정 한 건을 리포트 · 목록 · 메일이 읽는 형태로 담는다.
-///       `MeasurementAssembler` 가 격자 환산 결과에서 만들고,
-///       `MeasurementRepository` 가 JSON 파일로 저장 · 복원한다.
-///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+/// 목적: 측정 한 건의 저장 모델. 새 기록은 movingAnalysis에 분석 버전·운행·선택 시점을 남긴다.
+///       필드가 없는 구버전은 null로 읽고 표시 시 자동 재분석하지 않는다.
+///       기존 측정값·파일명·원본 시계열은 그대로 보존한다.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 class MeasurementResult {
+  /// 유효 운행·선택 시점. 없는 구버전은 기존 구간과 값을 유지한다.
+  final MovingPeakAnalysis? movingAnalysis;
+
   /// 결과 식별자
   final String id;
 
@@ -250,6 +253,7 @@ class MeasurementResult {
 
   /// 가감속 구간(Jptp)을 운행 끝 뒤로 넓힐 때 기록 끝에 막혀 넓힐 수 있는
   /// 데까지만 썼는지. null 이면 정속 구간을 정하지 못했거나 그 전 결과다
+  /// 새 movingAnalysis는 정지 확장을 하지 않으므로 정속이 있으면 false다.
   final bool? zJptpClippedAtEnd;
 
   /// 신호 처리 기준선을 어디서 냈는지(`BaselineSource.name`). null 이면
@@ -257,58 +261,12 @@ class MeasurementResult {
   final String? baselineSource;
 
   /// 작성: 2026-07-03 15:21:58 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: MeasurementResult
-  /// 목적: 측정 결과 값들을 그대로 담는 생성자.
-  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
-  /// 인자: id — 결과 식별자
-  ///       jobNo — 제번
-  ///       siteName — 현장명
-  ///       address — 현장 주소. 안 주면 빈 문자열
-  ///       bottomFloor — 최하층
-  ///       topFloor — 최상층
-  ///       direction — 방향
-  ///       prefixFreeNames — 새 기록의 접두어 없는 규칙 여부
-  ///       model — 엘리베이터 기종. 입력되지 않았으면 null
-  ///       load — 하중 (입력 숫자, 단위는 loadUnit). 예전 측정이면 null
-  ///       loadUnit — 하중 단위. 예전 측정이면 null
-  ///       analysisType — 해석 종류. 예전 측정이면 null
-  ///       postalCode — 우편번호 (숫자 5자리). 예전 측정이면 null
-  ///       notes — 추가 참고사항. 비웠거나 예전 측정이면 null
-  ///       engineerName — 저장 시점 엔지니어 이름(로그인 작업자 성명).
-  ///       없으면 null
-  ///       employeeId, company, team — 저장 시점 로그인 작업자의 사번 ·
-  ///       업체명 · 관리팀. 없으면 null
-  ///       dateTime — 측정 일시
-  ///       xPtp, yPtp, zPtp — 축별 진동 P2P (mg). 계산하지 않은 예전
-  ///       측정이면 null
-  ///       xA95, yA95, zA95 — 축별 진동 A95 (mg). 계산하지 않았으면 null
-  ///       noiseMax — 소음 최대 (dBA). 잴 수 있는 표본이 없으면 null
-  ///       noiseMaxPositionM — 운행 구간 안 첫 소음 최대 시점의 위치 (m)
-  ///       distance — 운행거리 (m). 방향 무관 누적 이동량
-  ///       maxSpeed — 최대속도 (m/s)
-  ///       xSeries/ySeries/zSeries/noiseSeries/positionSeries/speedSeries/
-  ///       accelSeries/jerkSeries — 시계열 데이터 목록
-  ///       sampleRate — 실측 샘플레이트 (Hz), 기본 256.0
-  ///       signalConditioning — 지표 계산 전 신호 처리 방식. 처리 전
-  ///       예전 측정이면 null
-  ///       travelWindow — 지표를 낸 운행 구간. 없으면 null
-  ///       travelWindowFailure — 운행 구간을 정하지 못한 사유. 없으면 null
-  ///       zJptp — 수직 가감속 구간 최대 P2P (mg). 없으면 null
-  ///       zPtpPositionM — 수직 최대가 나온 위치 (m). 없으면 null
-  ///       xPtpPositionM, yPtpPositionM — 각 수평축 최대가 나온 위치 (m)
-  ///       motionZones — 정속 · 가감속 구간. 없으면 null
-  ///       motionZonesFailure — 그 구간을 정하지 못한 사유. 없으면 null
-  ///       placement — 거치 방향 이름. 없으면 null
-  ///       placementGravityZMg — 판정에 쓴 중력 Z 평균 (mg). 없으면 null
-  ///       steadySpeedMps — 정속 구간 평균 속도 크기 (m/s). 없으면 null
-  ///       deviceManufacturer, deviceModel — 측정한 휴대폰 제조사 · 기종
-  ///       이름. 없으면 null
-  ///       deviceCompensation — 기종 응답 보정 표시. 없으면 null
-  ///       stopMarginSec — 운행 끝부터 기록 끝까지 (초). 없으면 null
-  ///       zJptpClippedAtEnd — Jptp 넓힘이 기록 끝에 막혔는지. 없으면 null
-  ///       baselineSource — 기준선 출처 이름. 없으면 null
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 목적: 측정값과 선택 정보를 받는다. movingAnalysis는 새 운행 평가 결과이며
+  ///       없으면 이전 구간 규칙을 유지하는 구버전이다. 미측정은 null로 둔다.
+  /// 인자: 필드와 같은 측정 메타데이터·지표·시계열·선택 정보
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   const MeasurementResult({
     required this.id,
     required this.jobNo,
@@ -366,18 +324,18 @@ class MeasurementResult {
     this.stopMarginSec,
     this.zJptpClippedAtEnd,
     this.baselineSource,
+    this.movingAnalysis,
   });
 
   /// 작성: 2026-07-04 15:04:38 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: copyWith
-  /// 목적: 일부 값만 바꾼 사본을 만든다. 넘기지 않은 값은 이 결과의 값을
-  ///       그대로 쓴다. 값을 null 로 되돌리는 데는 쓸 수 없다 — null 을
-  ///       넘기면 "바꾸지 않음"으로 읽힌다.
-  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
-  /// 인자: 생성자 `MeasurementResult` 와 같다. 모두 생략할 수 있다
+  /// 목적: 넘긴 필드만 바꾼 사본을 만든다. null은 기존처럼 변경 없음이다.
+  ///       movingAnalysis도 유지하므로 실제 재분석은 조립기로 새 결과를 만들어야 한다.
+  ///       원본 파형만 수동 교체한 시험은 기존 선택을 재사용하지 않도록 구별한다.
+  /// 인자: 생성자와 같은 생략 가능한 필드
   /// 반환: 새 측정 결과
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   MeasurementResult copyWith({
     String? id,
     String? jobNo,
@@ -435,6 +393,7 @@ class MeasurementResult {
     double? stopMarginSec,
     bool? zJptpClippedAtEnd,
     String? baselineSource,
+    MovingPeakAnalysis? movingAnalysis,
   }) {
     return MeasurementResult(
       id: id ?? this.id,
@@ -493,20 +452,20 @@ class MeasurementResult {
       stopMarginSec: stopMarginSec ?? this.stopMarginSec,
       zJptpClippedAtEnd: zJptpClippedAtEnd ?? this.zJptpClippedAtEnd,
       baselineSource: baselineSource ?? this.baselineSource,
+      movingAnalysis: movingAnalysis ?? this.movingAnalysis,
     );
   }
 
   /// 작성: 2026-08-06 15:59:06 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: toMap
-  /// 목적: 저장용 표로 바꾼다. 날짜는 ISO 8601(국제 표준 날짜 · 시각 표기)
-  ///       문자열로, 재지 않은 값은 null 그대로 둔다.
-  ///       `MeasurementResult.fromMap` 이 이 표를 되읽는다.
-  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
-  /// 반환: 필드 이름을 열쇠로 하는 표
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 목적: 결측을 보존해 저장한다. 새 기록에만 movingAnalysis를 직렬화한다.
+  ///       구버전에는 분석 필드를 추가하지 않으며 시각은 ISO 8601 문자열이다.
+  /// 반환: 저장용 항목 표
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   Map<String, dynamic> toMap() {
     return {
+      if (movingAnalysis != null) 'movingAnalysis': movingAnalysis!.toMap(),
       'id': id,
       'jobNo': jobNo,
       'siteName': siteName,
@@ -567,34 +526,14 @@ class MeasurementResult {
   }
 
   /// 작성: 2026-07-04 15:52:54 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: MeasurementResult.fromMap
-  /// 목적: 저장돼 있던 Map 데이터로 측정 결과를 복원한다. 예전 파일에 남은
-  ///       옛 정속 구간 자리(2026-10-04 에 지운 필드) · 진단용 열쇠는 읽지
-  ///       않고 넘긴다.
-  ///       값이 없는 항목은 기본값으로 채우되, 진동 P2P · 소음 최대 ·
-  ///       운행 거리 · 최대 속도는 채우지 않고 null 로 둔다. 재지 않은
-  ///       값을 0 으로 채우면 실제 측정값과 구분할 수 없게 된다.
-  ///       기종도 같다. 없으면 빈 문자열로 대신하지 않고 null 로 둔다.
-  ///       신호 처리 방식도 같다. 이 필드가 생기기 전의 파일이면 null 로
-  ///       남겨 처리 전 측정임을 드러낸다.
-  ///       하중 · 하중 단위 · 해석 종류 · 우편번호 · 참고사항 · 엔지니어
-  ///       이름도 같다. 2026-10-11 이전 파일에는 없어 null 로 읽는다.
-  ///       사번 · 업체명 · 관리팀도 같다. 2026-10-18 이전 파일에는 없다.
-  ///       운행 구간 · 그 실패 사유도 같다. 2026-10-15 이전 파일에는 없다.
-  ///       수직 가감속 최대 · 최대 위치 · 정속 구간 · 그 실패 사유도 같다.
-  ///       2026-10-21 이전 파일에는 없다. 거치 방향 · 그 중력 Z 평균도 같다.
-  ///       2026-10-22 이전 파일에는 없다. 정속 구간 평균 속도 · 휴대폰
-  ///       제조사 · 기종 · 기종 응답 보정 · 정지 뒤 여유 · Jptp 넓힘 막힘 ·
-  ///       기준선 출처도 같다.
-  ///       측정 일시는 채우지 않는다 — 없거나 읽을 수 없으면 "지금" 으로
-  ///       대신하지 않고 실패를 올린다. 대신 넣으면 예전 결과가 방금 잰
-  ///       것처럼 보이고 목록 차례도 틀어진다(관통 원칙 1 · 4).
-  ///       새 이름 규칙은 prefixFreeNames로 구분하며 결측은 기존 이름을 유지한다.
-  /// 인자: map — 저장돼 있던 Map 데이터
-  /// 반환: 복원된 측정 결과. 측정 일시가 없거나 읽을 수 없으면
-  ///       `FormatException`
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 목적: 저장값을 복원한다. movingAnalysis가 없으면 이전 분석을 유지한다.
+  ///       새 분석은 버전·구간 내 index를 검증하며 손상 기록은 실패를 올린다.
+  ///       미측정 지표를 0으로, 누락 시각을 현재로 채우지 않는다.
+  /// 인자: map — 저장된 항목 표
+  /// 반환: 측정 결과. 시각·분석이 손상되면 예외
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   factory MeasurementResult.fromMap(Map<String, dynamic> map) {
     List<double> toDoubleList(dynamic list) {
       if (list == null) return [];
@@ -602,6 +541,12 @@ class MeasurementResult {
     }
 
     return MeasurementResult(
+      // → 로직 이동: MovingPeakAnalysis.fromMap()
+      movingAnalysis: map['movingAnalysis'] is Map<String, dynamic>
+          ? MovingPeakAnalysis.fromMap(
+              map['movingAnalysis'] as Map<String, dynamic>,
+            )
+          : null,
       id: map['id'] as String? ?? '',
       jobNo: map['jobNo'] as String? ?? '',
       siteName: map['siteName'] as String? ?? '',

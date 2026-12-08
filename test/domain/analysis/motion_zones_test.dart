@@ -42,7 +42,7 @@ import '../../support/reference_records.dart';
 }
 
 /// 작성: 2026-10-21 13:10:00 · 박건준
-/// 수정: 2026-10-23 01:00:00 · 박건준
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
 /// 목적: 정속 · 가감속 구간 판정(`MotionZones.of()`)과 그 구간에서 낸 수직
 ///       지표를 시험한다.
@@ -50,6 +50,7 @@ import '../../support/reference_records.dart';
 ///       - ride_reference: 정속 구간이 점검 참고값과 ±0.3초
 ///       - 정속 구간 저크가 잔잔한지 (RMS < 0.05 m/s³)
 ///       - 수직 ptp · Jptp · A95 가 지금 계산값과 ±2%
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   group('합성 운행', () {
     test('사다리꼴: 정속은 가속이 끝난 뒤부터 감속이 시작되기 전까지다', () {
@@ -134,12 +135,12 @@ void main() {
   test('ride_reference 수직 ptp · Jptp · A95 회귀 (지금 계산값 ±2%)', () {
     // 수직 경로 = 가중 뒤 기종 응답 보정(`DeviceResponse`). ride_reference 는
     // 외부 기록이라 보정을 걸지 않는다. 원본 리포트 값은 6.1 / 18.9 / 3.6
-    // 이다. Jptp 는 운행 앞뒤 0.4초를 넣는다
-    // (`CaptureConfig.zoneTransientPaddingMs`)
+    // 이다. 2026-12-08부터 새 결과는 정지 전후 0.4초를 제외한다.
+    // 그 결과 Jptp는 의도적으로 바뀌며, 기존 구간 함수 자체는 유지한다.
     final result = assembleRecord(rideReferencePath).result!;
     expect(result.zPtp, closeTo(5.53, 5.53 * 0.02), reason: 'ptp');
-    expect(result.zJptp, closeTo(19.12, 19.12 * 0.02), reason: 'Jptp');
-    expect(result.zA95, closeTo(3.71, 3.71 * 0.02), reason: 'A95');
+    expect(result.zJptp, closeTo(7.5545, 7.5545 * 0.02), reason: '운행 중 Jptp');
+    expect(result.zA95, closeTo(3.8442, 3.8442 * 0.02), reason: '운행 중 A95');
     // 수직 최대는 정속 구간 안에서 났으므로 그 위치도 운행 안이다
     expect(result.zPtpPositionM, inInclusiveRange(0, result.distance!));
   });

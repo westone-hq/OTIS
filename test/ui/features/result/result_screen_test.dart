@@ -99,13 +99,13 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
-/// 목적: 아홉 지표 · 기준 초과 표시 · 결과 비교 · 그래프 이동을 검사한다.
+/// 목적: 최대 중심 여섯 지표 · 평균 숨김 · 결과 비교 · 그래프 이동을 검사한다.
 ///       신규 기록은 중립 측정 구간으로, 기존 방향 기록은 출발 → 도착으로 표시한다.
 ///       재실행은 방향을 묻거나 과거 하중을 요구하지 않고 남은 현장 정보로 시작한다.
 ///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -118,9 +118,7 @@ void main() {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
-  testWidgets('X · Y · Z 평균 · 최대와 소음 · 거리 · 속도 아홉 줄을 보이고 넘은 값에 경고를 붙인다', (
-    tester,
-  ) async {
+  testWidgets('평균은 숨기고 최대와 소음 · 거리 · 속도 여섯 줄만 경고와 함께 표시', (tester) async {
     await tester.runAsync(
       () => MeasurementRepository.instance.save(
         _result(
@@ -137,11 +135,8 @@ void main() {
     await _settle(tester);
 
     for (final label in <String>[
-      'X축 진동 평균 [mg]',
       'X축 진동 최대 [mg]',
-      'Y축 진동 평균 [mg]',
       'Y축 진동 최대 [mg]',
-      'Z축 진동 평균 [mg]',
       'Z축 진동 최대 [mg]',
       '소음 최대 [dBA]',
       '운행 거리 [m]',
@@ -156,15 +151,16 @@ void main() {
     expect(find.text('1.74'), findsOneWidget, reason: '리포트와 같은 둘째 자리');
     expect(
       find.byIcon(Icons.error_outline),
-      findsNWidgets(4),
-      reason: 'X 평균(13.5 초과) · X 최대(25.5) · Z 평균(21) · Z 최대(30)',
+      findsNWidgets(2),
+      reason: '화면의 X 최대 · Z 최대만 초과 표시, 저장된 A95 초과는 숨긴다',
     );
     expect(
       find.text('13.5mg 초과 시 적색'),
-      findsNWidgets(2),
-      reason: 'X · Y 평균은 수평 기준',
+      findsNothing,
+      reason: '평균 기준 안내도 표시하지 않는다',
     );
-    expect(find.text('21mg 초과 시 적색'), findsOneWidget, reason: 'Z 평균 수직');
+    expect(find.text('21mg 초과 시 적색'), findsNothing);
+    expect(find.textContaining('진동 평균'), findsNothing);
     expect(
       find.text('25.5mg 초과 시 적색'),
       findsNWidgets(2),

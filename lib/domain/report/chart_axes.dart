@@ -380,26 +380,23 @@ class ReportChartAxes {
   }
 
   /// 작성: 2026-10-27 10:00:00 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: ptpMarkers
-  /// 목적: 진동 세 축 차트에 빨간 점을 찍을 최대 P2P 두 지점을 고른다.
-  ///       리포트 2쪽(`ReportChartRenderer`)과 결과 화면 그래프가 같은 점을
-  ///       찍도록 고르는 규칙을 이 한 곳에 둔다.
-  ///       - 수직은 정속 구간 최대(`zPtp`) 쌍(`verticalPairs()`)이고, 정속
-  ///         구간이 없는 결과는 `peakToPeakPair()` 다
-  ///       - X · Y 는 `peakToPeakPair()` 다
-  ///       적을 P2P(`ptpOf()`)가 없으면 점도 고르지 않는다 — 값 없이 찍은
-  ///       점은 무엇을 가리키는지 알 수 없다.
-  /// 인자: spec — 축 사양
-  ///       values — 그린 시계열 (줄이기 전)
-  ///       result — 지표 · 구간을 가진 측정 결과
-  /// 반환: (높은 쪽, 낮은 쪽) 첨자. 진동 축이 아니거나 P2P · 자리가 없으면
-  ///       null
+  /// 목적: 새 기록은 저장한 반주기 쌍을 그대로 표시한다. 구간 없음은 재검색하지 않는다.
+  ///       구버전만 기존 TravelWindow·MotionZones 방식으로 봉우리를 찾는다.
+  /// 인자: spec — 축, values — 원본 시계열, result — 저장된 결과
+  /// 반환: 두 봉우리의 높은/낮은 첨자 또는 null
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static ({int high, int low})? ptpMarkers(
     ChartAxisSpec spec,
     List<double> values,
     MeasurementResult result,
   ) {
     if (ptpOf(spec, result) == null) return null; // → 로직 이동: ptpOf()
+    if (result.movingAnalysis != null) {
+      // → 로직 이동: _savedPair()
+      return _savedPair(spec.key, values, result);
+    }
     final vertical = spec.key == 'z'
         // → 로직 이동: verticalPairs()
         ? verticalPairs(values, result)
@@ -428,17 +425,22 @@ class ReportChartAxes {
   }
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: verticalPairs
-  /// 목적: 수직 차트에 찍을 두 쌍을 찾는다 — 정속 구간 최대(`zPtp`)와
-  ///       가감속 구간 최대(`zJptp`)를 만든 봉우리 · 골. 지표와 같은 함수
-  ///       (`MotionZones.steadyMaximum()` · `transientMaximum()`)로 찾아
-  ///       차트 점과 표 값이 같은 반주기를 가리킨다.
-  /// 인자: values — 그린 수직 시계열 (줄이기 전)
-  ///       result — 정속 · 가감속 구간을 가진 측정 결과
-  /// 반환: (정속 쌍, 가감속 쌍). 구간이 없는 결과(2026-10-21 전 · 구간을
-  ///       못 정함)면 null. 쌍 하나를 못 찾으면 그 자리만 null
+  /// 목적: 새 기록의 Z ptp/Jptp 저장 쌍을 반환한다. 구버전은 기존 구간 함수를 유지한다.
+  /// 인자: values — 원본 Z, result — 측정 결과
+  /// 반환: 정속/가감속 쌍. 찾을 수 없는 항목은 null
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static ({({int high, int low})? steady, ({int high, int low})? transient})?
   verticalPairs(List<double> values, MeasurementResult result) {
+    if (result.movingAnalysis != null) {
+      return (
+        // → 로직 이동: _savedPair()
+        steady: _savedPair('z', values, result),
+        // → 로직 이동: _savedPair()
+        transient: _savedPair('jptp', values, result),
+      );
+    }
     final zones = result.motionZones; // 정속 · 가감속 구간, 없으면 null
     if (zones == null) return null;
     // → 로직 이동: MotionZones.steadyMaximum()
@@ -452,19 +454,24 @@ class ReportChartAxes {
   }
 
   /// 작성: 2026-10-15 16:50:04 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: indexInTravel
-  /// 목적: 값이 처음 나온 자리를 운행 구간 안에서 찾는다. 구간이 없는 예전
-  ///       결과는 시계열 전체에서 찾는다. 구간 밖에 같은 값이 먼저 있어도
-  ///       지표를 낸 구간 안 자리를 고르기 위해서다.
-  /// 인자: values — 그린 시계열
-  ///       target — 찾을 값
-  ///       result — 운행 구간을 가진 측정 결과
-  /// 반환: 첨자. 못 찾으면 -1
+  /// 목적: 새 기록의 소음은 분석 당시 저장한 최대 index를 쓴다.
+  ///       구버전은 기존 단일 구간에서 같은 값의 첫 시점을 찾는다.
+  /// 인자: values — 소음, target — 저장 최대, result — 결과
+  /// 반환: 대응 첨자. 값·시계열이 없으면 -1
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
   static int indexInTravel(
     List<double> values,
     double target,
     MeasurementResult result,
   ) {
+    if (result.movingAnalysis != null) {
+      final peak = result.movingAnalysis!.peaks['noise']; // 저장한 소음 최대
+      return peak != null && peak.index < values.length && peak.value == target
+          ? peak.index
+          : -1;
+    }
     final window = result.travelWindow; // 운행 구간, 예전 결과면 null
     if (window == null) return values.indexOf(target);
     final end = math.min(window.endIndex, values.length - 1); // 구간 끝
@@ -472,5 +479,26 @@ class ReportChartAxes {
       if (values[i] == target) return i;
     }
     return -1;
+  }
+
+  /// 작성: 2026-12-08 10:40:44 · Codex
+  /// 함수: _savedPair
+  /// 목적: 새 기록은 분석 당시 두 봉우리를 그대로 쓴다. 재검색하지 않는다.
+  /// 인자: key — x/y/z/jptp, values — 원본 시계열, result — 저장된 선택
+  /// 반환: 그릴 수 있는 쌍. 결측·시계열 없음은 null
+  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  static ({int high, int low})? _savedPair(
+    String key,
+    List<double> values,
+    MeasurementResult result,
+  ) {
+    final peak = result.movingAnalysis!.peaks[key]; // 분석 때 고른 쌍
+    if (peak == null || peak.secondIndex == null) return null;
+    final first = peak.firstIndex; // 앞 봉우리
+    final second = peak.secondIndex!; // 뒤 봉우리
+    if (first >= values.length || second >= values.length) return null;
+    return values[first] >= values[second]
+        ? (high: first, low: second)
+        : (high: second, low: first);
   }
 }

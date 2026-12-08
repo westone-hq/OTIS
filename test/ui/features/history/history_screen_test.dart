@@ -113,12 +113,12 @@ Widget _app() {
 late GoRouter _router;
 
 /// 작성: 2026-10-04 18:38:14 · 박건준
-/// 수정: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 함수: main
 /// 목적: 저장 결과 목록이 최근 것부터 보이고, 누르면 결과 화면이 열리고,
 ///       삭제되는지, 읽지 못한 결과가 그 한 건만 따로 보이는지 시험한다.
 ///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -146,6 +146,43 @@ void main() {
     expect(newer.dy, lessThan(older.dy));
     expect(find.text('초과'), findsNWidgets(2), reason: 'Z 32mg 은 30mg 초과');
     expect(find.textContaining('Z 최대 32.0mg 초과'), findsNWidgets(2));
+  });
+
+  testWidgets('A95만 초과하면 최대값 네 항목 기준으로 정상이며 평균 문구는 없다', (tester) async {
+    await tester.runAsync(
+      () => MeasurementRepository.instance.save(
+        _result(
+          '20260114-110359',
+          'J-NEW',
+          DateTime(2026, 1, 14, 11, 3, 59),
+        ).copyWith(zPtp: 5, xA95: 999, yA95: 999, zA95: 999),
+      ),
+    );
+    await tester.pumpWidget(_app());
+    await _settle(tester);
+    expect(find.text('정상'), findsOneWidget);
+    expect(find.textContaining('전 지표 정상'), findsOneWidget);
+    expect(find.text('초과'), findsOneWidget, reason: '다른 기록의 Z 최대는 초과 유지');
+    expect(find.textContaining('평균'), findsNothing);
+  });
+
+  testWidgets('A95만 있고 최대값이 없으면 정상으로 바꾸지 않고 미측정', (tester) async {
+    final map = _result(
+      '20260114-110359',
+      'J-NEW',
+      DateTime(2026, 1, 14, 11, 3, 59),
+    ).copyWith(xA95: 999).toMap();
+    for (final key in ['xPtp', 'yPtp', 'zPtp', 'noiseMax']) {
+      map[key] = null;
+    }
+    await tester.runAsync(
+      () => MeasurementRepository.instance.save(MeasurementResult.fromMap(map)),
+    );
+    await tester.pumpWidget(_app());
+    await _settle(tester);
+    expect(find.text('미측정'), findsOneWidget);
+    expect(find.textContaining('미측정 (진동 · 소음 지표 없음)'), findsOneWidget);
+    expect(find.textContaining('X 평균'), findsNothing);
   });
 
   testWidgets('새 이름과 과거 이름을 섞어도 일시순 정렬 · 결과 열기가 유지된다', (tester) async {

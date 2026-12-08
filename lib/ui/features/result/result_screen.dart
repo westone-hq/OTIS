@@ -64,25 +64,12 @@ class _Metric {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-10-27 14:00:00 · 박건준
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 변수: _metrics
-/// 목적: 결과 화면에 보여줄 지표와 그 차례. 적색 기준은 리포트와 같은
-///       `ReportThresholds` 값을 쓴다 — 화면과 리포트의 판정이 갈라지지
-///       않게 하려는 것이다. 진동은 축마다 평균(A95) · 최대(P2P) 두 줄이고
-///       X · Y 는 수평, Z 는 수직 기준이다(리포트 1쪽 수평 · 수직 행과 같은
-///       값).
-/// 근거: 인용 — 2026-10-27 사용자 지시 "수직진동, 수평진동 표현 삭제 후 X,
-///       Y, Z 의 평균 최대로 각각 변경. 기준치는 동일"(X · Y = 수평, Z = 수직,
-///       사용자 확인)
+/// 목적: 결과 화면은 X/Y/Z 최대·소음 최대·운행 거리·최대 속도 여섯 줄이다.
+///       A95 계산·저장·점선은 유지하되 평균 세 줄과 평균 적색 안내는 표시하지 않는다.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 final List<_Metric> _metrics = <_Metric>[
-  _Metric(
-    label: 'X축 진동 평균',
-    unit: 'mg',
-    read: (r) => r.xA95,
-    exceeded: (r) => r.xA95Exceeded,
-    redLimit: ReportThresholds.horizA95RedMg,
-    decimals: 1,
-  ),
   _Metric(
     label: 'X축 진동 최대',
     unit: 'mg',
@@ -92,27 +79,11 @@ final List<_Metric> _metrics = <_Metric>[
     decimals: 1,
   ),
   _Metric(
-    label: 'Y축 진동 평균',
-    unit: 'mg',
-    read: (r) => r.yA95,
-    exceeded: (r) => r.yA95Exceeded,
-    redLimit: ReportThresholds.horizA95RedMg,
-    decimals: 1,
-  ),
-  _Metric(
     label: 'Y축 진동 최대',
     unit: 'mg',
     read: (r) => r.yPtp,
     exceeded: (r) => r.yExceeded,
     redLimit: ReportThresholds.yPtpRedMg,
-    decimals: 1,
-  ),
-  _Metric(
-    label: 'Z축 진동 평균',
-    unit: 'mg',
-    read: (r) => r.zA95,
-    exceeded: (r) => r.zA95Exceeded,
-    redLimit: ReportThresholds.zA95RedMg,
     decimals: 1,
   ),
   _Metric(
@@ -143,15 +114,12 @@ final List<_Metric> _metrics = <_Metric>[
 ];
 
 /// 작성: 2026-07-03 15:21:58 · 박건준
-/// 수정: 2026-10-27 14:00:00 · 박건준
+/// 수정: 2026-12-08 11:07:57 · Codex
 /// 클래스: ResultScreen
-/// 목적: 저장된 측정 결과 하나를 보여주는 화면. 측정을 마쳤을 때와 저장
-///       결과 목록에서 하나를 골랐을 때 같은 화면을 쓴다.
-///       - 진동 세 축 평균 · 최대, 소음 최대 · 운행 거리 · 최대 속도를
-///         보여주고, 기준을 넘은 값은 붉게 표시한다
-///       - 진동 세 축 · 소음 파형은 "그래프 보기" 로 따로 연다
-///       - 다른 저장 결과를 골라 지표마다 나란히 비교한다
-///       - 메일 발송, 같은 현장 정보로 테스트 재실행
+/// 목적: 저장 기록 또는 측정 직후의 결과를 같은 화면으로 보여 준다.
+///       진동 세 축 최대·소음 최대·운행 거리·최대 속도를 표시한다.
+///       그래프 보기·비교·메일·재실행 흐름은 유지하고 평균 세 행만 숨긴다.
+/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 class ResultScreen extends StatefulWidget {
   /// 표시할 측정 결과의 식별자
   final String id;
@@ -518,14 +486,14 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   /// 작성: 2026-07-03 15:21:58 · 박건준
-  /// 수정: 2026-10-28 10:00:00 · 박건준
+  /// 수정: 2026-12-08 11:07:57 · Codex
   /// 함수: build
   /// 목적: 결과 화면을 그린다.
   ///       - 읽는 중이면 진행 표시, 못 찾았으면 안내 박스
   ///       - `body` — 머리 카드 → "그래프 보기" 버튼(그래프는 따로 연다,
   ///         `ResultChartsScreen`. 2026-10-28 지표 아래에서 머리 카드 아래로
   ///         올림) → 경고 박스(`resultWarnings()`, 있을 때만) → (비교 중이면
-  ///         비교 대상 줄) → 지표 아홉 줄
+  ///         비교 대상 줄) → 최대 중심 지표 여섯 줄
   ///       - `bottomNavigationBar` — 결과 비교 · 메일 발송, 그 아래
   ///         테스트 재실행(진행 중에는 막는다). 반 폭 버튼 두 개라 문구를
   ///         다섯 글자로 맞춘다 — "메일 보내기" 는 360dp 폭에서 두 줄로
