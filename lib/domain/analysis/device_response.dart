@@ -56,15 +56,17 @@ abstract final class DeviceResponse {
       'devcomp(${model ?? 'unknown'},${compensationLabel(model)})';
 
   /// 작성: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: apply
   /// 목적: 가중한 수직 진동에 보정 필터를 양방향(영위상)으로 건다. 표의
-  ///       수직 최대 · Jptp · A95 와 2쪽 수직 차트 · 표시점이 모두 이
+  ///       수직 최대 · Jptp · A95 와 3쪽 수직 차트 · 표시점이 모두 이
   ///       시계열에서 나온다.
   /// 인자: filter — 보정 필터
   ///       series — 가중한 Z (mg)
   ///       sampleRate — 표본 속도 (Hz). 차단의 두 배보다 크다
   ///       (`MeasurementAssembler.assemble()` 이 먼저 본다)
   /// 반환: 보정한 Z (mg, 같은 길이)
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   static List<double> apply(
     DeviceResponseFilter filter,
     List<double> series,

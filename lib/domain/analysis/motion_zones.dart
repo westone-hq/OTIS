@@ -72,11 +72,13 @@ class MotionZones {
       'jpad${CaptureConfig.zoneTransientPaddingMs}ms)';
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: steadyMaximum
   /// 목적: 정속 구간 안 최대 반주기 P2P 를 찾는다. 리포트 1쪽 "수직진동,
-  ///       최대" 와 2쪽 수직 차트 `ptp` 다.
+  ///       최대" 와 3쪽 수직 차트 `ptp` 다.
   /// 인자: series — 가중한 진동 시계열 (mg, 이 구간과 같은 격자)
   /// 반환: 최대 반주기 P2P. 반주기가 두 개도 안 되면 null
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   HalfCyclePeakToPeak? steadyMaximum(List<double> series) {
     if (steadyEndIndex >= series.length) return null;
     // → 로직 이동: HalfCycle.maximum()
@@ -88,9 +90,9 @@ class MotionZones {
   }
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: transientMaximum
-  /// 목적: 가감속 구간 안 최대 반주기 P2P 를 찾는다. 2쪽 수직 차트 `Jptp`
+  /// 목적: 가감속 구간 안 최대 반주기 P2P 를 찾는다. 3쪽 수직 차트 `Jptp`
   ///       다. 가감속 구간은 운행 시작 `CaptureConfig.zoneTransientPaddingMs`
   ///       앞 ~ 정속 앞, 정속 뒤 ~ 운행 끝 같은 길이 뒤다(기록 끝에서 자른다).
   ///       속도가 문턱을 넘기 전 출발 충격을 넣기 위해서다(2026-10-22). 두
@@ -98,6 +100,7 @@ class MotionZones {
   ///       쪽을 고른다.
   /// 인자: series — 가중한 진동 시계열 (mg, 이 구간과 같은 격자)
   /// 반환: 최대 반주기 P2P. 두 조각 모두 반주기가 두 개도 안 되면 null
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   HalfCyclePeakToPeak? transientMaximum(List<double> series) {
     if (runEndIndex >= series.length) return null;
     final pad = _transientPadRows; // 운행 앞뒤로 넓힐 행 수

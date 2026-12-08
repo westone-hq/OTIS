@@ -8,11 +8,13 @@ import 'package:pdf/pdf.dart';
 import 'package:vibration_checker/adapter/report/report_text.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/chart_axes.dart';
+import 'package:vibration_checker/domain/report/chart_description.dart';
 import 'package:vibration_checker/domain/report/chart_position_label.dart';
 import 'package:vibration_checker/domain/report/chart_scale.dart';
 import 'package:vibration_checker/domain/report/chart_series.dart';
 import 'package:vibration_checker/domain/report/motion_annotation_layout.dart';
 import 'package:vibration_checker/domain/report/motion_chart_annotation.dart';
+import 'package:vibration_checker/domain/report/report_chart_page_layout.dart';
 import 'package:vibration_checker/domain/report/report_layout.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 import 'package:vibration_checker/domain/report/report_thresholds.dart';
@@ -94,6 +96,7 @@ class _ChartFrame {
 }
 
 /// 작성: 2026-09-17 10:05:00 · 박건준
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: ReportChartRenderer
 /// 목적: 파형 차트 하나를 PDF 캔버스에 직접 그린다. 그리기 도구를 저수준
 ///       그대로 쓰고 위젯 계층을 거치지 않는다 — 1쪽(`report_page1.dart`)
@@ -106,6 +109,7 @@ class _ChartFrame {
 ///       `ReportLayout` 이 서식 이미지 픽셀을 쓰는 것과 다른데, 이 값들은
 ///       파이썬 프로토타입이 원본 리포트와 맞춰 포인트로 찾아낸 것이라
 ///       옮기면서 단위를 바꾸지 않았다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 class ReportChartRenderer {
   /// 축 틀 선 굵기 (포인트)
   static const double frameLineWidth = 0.4;
@@ -266,18 +270,91 @@ class ReportChartRenderer {
   const ReportChartRenderer({required this.font, PdfFont? labelFont})
     : labelFont = labelFont ?? font;
 
+  /// 작성: 2026-12-08 13:18:00 · Codex
+  /// 함수: drawDescription
+  /// 목적: 앱과 같은 설명을 시간축 아래 여백에 놓는다. pos·vel의 연속된
+  ///       빨간 세로선은 가리지 않고 그 좌우의 빈 공간을 사용한다.
+  ///       축·파형·peak 위치는 바꾸지 않는다.
+  /// 인자: canvas — 그리기 도구, spec — 축 정의, box — 기존 축 틀(px)
+  ///       result — 공통 세로선 시각을 가진 저장 결과
+  /// 반환: 실제 문구와 글자 경계(PDF pt). 설명 없는 축은 null이다.
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+  ({String text, ChartRect box})? drawDescription(
+    PdfGraphics canvas, {
+    required ChartAxisSpec spec,
+    required LayoutPlotBox box,
+    required MeasurementResult result,
+  }) {
+    // → 로직 이동: ChartDescription.forAxis()
+    final text = ChartDescription.forAxis(spec); // 앱과 동일한 설명 원문
+    if (text == null) return null;
+    final left = ReportLayout.xToPoints(box.x); // 원래 축의 왼쪽(pt)
+    final right = ReportLayout.xToPoints(box.x + box.width); // 오른쪽(pt)
+    var x = left; // 선이 없으면 축의 왼쪽에 맞춘다
+    var available = right - left; // 설명이 사용할 폭(pt)
+    var size = ReportLayout.lengthToPoints(
+      ReportChartPageLayout.descriptionSize,
+    ); // 고정 설명 글자 크기(pt)
+    if (spec.key == 'pos' || spec.key == 'vel') {
+      // → 로직 이동: MotionChartAnnotation.from()
+      final peakTime = MotionChartAnnotation.from(result).peakTimeSec;
+      if (peakTime != null) {
+        // → 로직 이동: timeWindow()
+        final time = timeWindow(
+          ReportChartAxes.longestSeriesLength(result),
+          result.sampleRate,
+        ); // 세로선과 같은 시간축
+        final guideX =
+            left + (peakTime - time.start) / time.span * (right - left);
+        final gap = ReportLayout.lengthToPoints(
+          ReportChartPageLayout.descriptionGuideGap,
+        ); // 선과 글자의 최소 여백(pt)
+        final leftSpace = guideX - gap - left; // 선 왼쪽의 빈 폭(pt)
+        final rightSpace = right - guideX - gap; // 선 오른쪽의 빈 폭(pt)
+        // → 로직 이동: _widthOf()
+        if (_widthOf(text, size) > leftSpace) {
+          if (rightSpace > leftSpace) {
+            x = guideX + gap;
+            available = rightSpace;
+          } else {
+            available = leftSpace;
+          }
+        }
+      }
+    }
+    // → 로직 이동: _widthOf()
+    final width = _widthOf(text, size); // 한 줄 설명의 실제 폭(pt)
+    if (width > available) size *= available / width;
+    final centerY = ReportLayout.yToPoints(
+      box.y + box.height + ReportChartPageLayout.descriptionOffset,
+    ); // 시간축 이름보다 아래, 다음 그래프보다 위(pt)
+    // → 로직 이동: _drawText()
+    _drawText(canvas, text: text, size: size, x: x, centerY: centerY);
+    final metrics = font.stringMetrics(text); // 실제 글자 경계
+    final height = (metrics.top - metrics.bottom).abs() * size;
+    return (
+      text: text,
+      box: (
+        left: x,
+        bottom: centerY - height / 2,
+        width: _widthOf(text, size),
+        height: height,
+      ),
+    );
+  }
+
   /// 작성: 2026-12-06 19:04:54 · Codex
-  /// 수정: 2026-12-06 19:38:45 · Codex
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: drawMotionAnnotations
-  /// 목적: 3쪽 pos · vel · acc를 같은 peak 시각의 빨간 세로선으로 잇는다.
-  ///       기존 2쪽 점 · 라벨 스타일을 쓰며 실제 곡선 · 다른 라벨을 피한다.
-  ///       위치 · 속도가 없는 과거 기록은 있는 정보만 표시한다. jerk와 2쪽은
+  /// 목적: 2쪽 pos · vel · acc를 같은 peak 시각의 빨간 세로선으로 잇는다.
+  ///       3쪽 진동 점 · 라벨 스타일을 쓰며 실제 곡선 · 다른 라벨을 피한다.
+  ///       위치 · 속도가 없는 과거 기록은 있는 정보만 표시한다. jerk와 3쪽은
   ///       이 함수를 부르지 않는다. 하강 total은 점 · 연결선 없이 오른쪽 위에
   ///       먼저 배치하고 다른 라벨이 피한다. 상승은 기존 배치를 유지한다.
   /// 인자: canvas — 그리기 도구, result — 저장된 측정 결과
-  ///       axes, boxes — 3쪽의 축과 각각의 서식 자리
+  ///       axes, boxes — 2쪽의 축과 각각의 서식 자리
   /// 반환: 라벨의 축 · 문구 · 영역 · 연결점 또는 요약 배치 기준점(포인트)
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 하강 total 분리 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   List<({String axis, String text, MotionRect box, MotionPoint anchor})>
   drawMotionAnnotations(
     PdfGraphics canvas, {
@@ -377,7 +454,7 @@ class ReportChartRenderer {
             ? (x: bounds.left + bounds.width, y: bounds.bottom + bounds.height)
             : anchors[j]; // 하강 total은 실제 곡선과 분리한 요약 기준점
         MotionRect? box; // 빈 곳을 찾은 라벨 자리
-        var size = markerLabelSize; // 기본은 2쪽과 같은 글자 크기
+        var size = markerLabelSize; // 기본은 3쪽 진동과 같은 글자 크기
         for (final scale in [1.0, 0.85, 0.7]) {
           size = markerLabelSize * scale;
           // → 로직 이동: MotionAnnotationLayout.place()
@@ -529,12 +606,13 @@ class ReportChartRenderer {
       _vibrationLabel('Jptp', jptp);
 
   /// 작성: 2026-12-07 11:16:07 · Codex
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: peakLabel
-  /// 목적: 2쪽의 기존 최대값 문구 뒤에 앱과 같은 저장 위치 표기를 붙인다.
+  /// 목적: 3쪽의 기존 최대값 문구 뒤에 앱과 같은 저장 위치 표기를 붙인다.
   ///       결측 · 음수 · 비유한 위치는 추정하지 않고 기존 값 문구만 남긴다.
   /// 인자: text — 기존 ptp 또는 최대 소음 문구, positionM — 저장 위치 (m)
   /// 반환: `ptp 2.9milli-G, pos 4.0m` 꼴. Jptp에는 사용하지 않는다.
-  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   static String peakLabel(String text, double? positionM) {
     if (positionM == null || !positionM.isFinite || positionM < 0) return text;
     // → 로직 이동: ChartPositionLabel.format()

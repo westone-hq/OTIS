@@ -3,10 +3,10 @@ import 'package:vibration_checker/domain/report/chart_position_label.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 
 /// 작성: 2026-12-06 19:04:54 · Codex
-/// 수정: 2026-12-06 19:38:45 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: MotionChartLabel
-/// 목적: 3쪽 표본과 문구를 담고, 곡선 점에 연결하지 않는 요약 라벨을 구분한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림
+/// 목적: 2쪽 표본과 문구를 담고, 곡선 점에 연결하지 않는 요약 라벨을 구분한다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 class MotionChartLabel {
   /// 원본 시계열 첨자. 줄인 파형의 첨자가 아니다.
   final int index;
@@ -28,13 +28,13 @@ class MotionChartLabel {
 }
 
 /// 작성: 2026-12-06 19:04:54 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: MotionChartAnnotation
-/// 목적: 저장된 시계열에서 3쪽 peak 시각 · 동시 위치 · 표 지표 주석을 고른다.
+/// 목적: 저장된 시계열에서 2쪽 peak 시각 · 동시 위치 · 표 지표 주석을 고른다.
 ///       지표를 다시 계산하거나 결과를 수정하지 않는다. 없는 시계열의 끝값을
 ///       대신 읽거나, 결측 위치를 0으로 채우지 않는다.
 ///       교점 위치에 앱과 같은 `pos` 이름을 붙인다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 class MotionChartAnnotation {
   /// 절댓값 최대 가속도 표본. 모두 0이거나 데이터가 없으면 null이다.
   final int? accelerationIndex;
@@ -61,14 +61,14 @@ class MotionChartAnnotation {
   });
 
   /// 작성: 2026-12-06 19:04:54 · Codex
-  /// 수정: 2026-12-08 11:07:57 · Codex
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: from
   /// 목적: 새 기록의 acc는 저장한 유효 운행 peak만 표시한다. 구간 없음은 표시하지 않는다.
   ///       구버전 acc는 기존 전체 검색이다. total·최대 속도 값과 검색은 유지한다.
   ///       pos는 같은 첨자의 원래 하부층 기준 위치를 기존 형식으로 쓴다.
   /// 인자: result — 저장된 측정 결과
-  /// 반환: 3쪽 표시 계획
-  /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  /// 반환: 2쪽 표시 계획
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   static MotionChartAnnotation from(MeasurementResult result) {
     final labels = <String, List<MotionChartLabel>>{}; // 축별 표시 계획
     final rate = result.sampleRate; // 모든 시계열의 공통 표본 속도 (Hz)

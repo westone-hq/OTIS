@@ -13,11 +13,11 @@ import '../../support/motion_report_records.dart';
 import '../../support/pdf_probe.dart';
 
 /// 작성: 2026-12-06 19:04:54 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 함수: main
 /// 목적: 길어진 `pos` 라벨도 상승 · 하강 · 오른쪽 peak에서 틀과 파형을 피한다.
 ///       기존 세로선과 음수 속도 연결점 · total 배치도 유지해야 한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final (down, nearEnd) in [
@@ -40,7 +40,7 @@ void main() {
       final loaded = await ReportChartPageRenderer.load(document);
       final page = PdfPage(document);
       final canvas = page.getGraphics();
-      final axes = ReportChartPageRenderer.pages.last.axes;
+      final axes = ReportChartPageRenderer.pages.first.axes;
       final slots = ReportChartPageLayout.slots;
       for (var i = 0; i < axes.length; i++) {
         loaded.chartRenderer.draw(

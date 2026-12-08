@@ -14,7 +14,7 @@ import 'package:vibration_checker/domain/report/report_page1_layout.dart';
 const _layoutJsonPath = 'docs/report_layout.json';
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 변수: _layoutJsonMd5
 /// 목적: 옮길 때 본 정본 기록의 md5. 정본이 바뀌면 이 값이 달라져,
 ///       사본을 함께 고쳐야 한다는 사실이 시험 실패로 드러난다.
@@ -33,7 +33,8 @@ const _layoutJsonPath = 'docs/report_layout.json';
 ///       서식의 주소 제목만 지울 영역을 더하며 다시 갱신했다.
 ///       하단 로고를 덮을 흰 영역과 원본 상자를 더하며 다시 갱신했다.
 ///       2026-12-02 OTIS Korea FO 신규 로고와 잘림을 막는 상자를 반영했다.
-const _layoutJsonMd5 = 'b03966a2db3c7dade4d000578624d759';
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+const _layoutJsonMd5 = '62fb5e2949fbd2e9514e1e9169128406';
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
 /// 함수: _layout
@@ -73,11 +74,12 @@ void _expectField(LayoutField actual, Map<String, dynamic> expected) {
 }
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 함수: main
 /// 목적: `report_layout.dart` 의 좌표가 정본 `docs/report_layout.json` 과
 ///       같은지 대조한다. 사람이 손으로 옮기는 과정에서 숫자 하나가
 ///       틀어지는 것을 잡는 용도다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 void main() {
   group('ReportLayout 과 report_layout.json 대조', () {
     test('정본 기록이 옮길 때 본 그대로다', () {
@@ -353,6 +355,13 @@ void main() {
 
     test('차트 자리 4개가 같다', () {
       final chart = _layout()['chart_page'] as Map<String, dynamic>;
+      final description = chart['description'] as Map<String, dynamic>;
+      expect(ReportChartPageLayout.descriptionOffset, description['offset']);
+      expect(ReportChartPageLayout.descriptionSize, description['size']);
+      expect(
+        ReportChartPageLayout.descriptionGuideGap,
+        description['guide_gap'],
+      );
       final slots = chart['slots'] as List<dynamic>; // json 의 차트 자리 목록
 
       expect(ReportChartPageLayout.slots.length, slots.length);

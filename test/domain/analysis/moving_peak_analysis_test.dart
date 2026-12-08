@@ -17,9 +17,10 @@ import '../../support/moving_run_records.dart';
 import '../../support/reference_records.dart';
 
 /// 작성: 2026-12-08 10:40:44 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 함수: main
 /// 목적: 시작·문 소음·중간 정지 제외, 여러 운행의 peak·A95·위치 정합성을 검사한다.
-/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 void main() {
   for (final down in [false, true]) {
     test('앞 버림으로 시작 흔들림이 잘려 정지 기준을 잃으면 위치 없음 down=$down', () {
@@ -235,7 +236,7 @@ void main() {
     expect(() => MovingPeakAnalysis.fromMap(invalid), throwsFormatException);
   });
 
-  test('앱·PDF 표·2쪽 표시점·3쪽 acc는 분석 당시 index와 pos를 공유', () {
+  test('앱·PDF 표·3쪽 표시점·2쪽 acc는 분석 당시 index와 pos를 공유', () {
     final r = assembleMovingGrid(fieldPatternGrid(), 'FIELD');
     final restored = MeasurementResult.fromJson(jsonEncode(r.toMap()));
     for (final spec in [

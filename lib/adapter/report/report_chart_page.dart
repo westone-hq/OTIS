@@ -33,7 +33,7 @@ class ReportChartPagePlan {
 }
 
 /// 작성: 2026-09-23 09:40:00 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: ReportChartPageRenderer
 /// 목적: TUNE 리포트의 차트 쪽을 PDF 로 그린다. 2쪽과 3쪽이 같은 서식을
 ///       쓰고 놓이는 축만 달라, 한 렌더러가 두 쪽을 모두 그린다.
@@ -44,6 +44,7 @@ class ReportChartPagePlan {
 ///
 ///       차트 자리는 서식에서 비어 있다. 상단 · 하단 로고만 새 원본으로
 ///       덮고, 비어 있는 차트 자리와 꼬리말의 갈색 띠는 그대로 쓴다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 class ReportChartPageRenderer {
   /// 작성: 2026-09-23 09:40:00 · 박건준
   /// 수정: 2026-12-03 16:00:47 · Codex
@@ -53,29 +54,30 @@ class ReportChartPageRenderer {
   static const String title = '데이터 차트';
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 변수: pages
   /// 목적: 차트 쪽 두 장의 구성. 쪽 번호와 놓일 축을 짝지어 둔다.
-  ///       - 2쪽 — 진동 세 축과 소음. 사람이 직접 느끼는 양이다
-  ///       - 3쪽 — 위치 · 속도 · 가속도 · 저크. 수직 가속도에서 이끌어 낸
+  ///       - 2쪽 — 위치 · 속도 · 가속도 · 저크. 수직 가속도에서 이끌어 낸
   ///         양이라 한 쪽에 모은다
-  /// 근거: 인용 — 원본 리포트의 2쪽과 3쪽 차트 차례를 그대로 옮겼다
+  ///       - 3쪽 — 진동 세 축과 소음. 사람이 직접 느끼는 양이다
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   static const List<ReportChartPagePlan> pages = <ReportChartPagePlan>[
     ReportChartPagePlan(
       pageNumber: 2,
-      axes: <ChartAxisSpec>[
-        ReportChartAxes.x,
-        ReportChartAxes.y,
-        ReportChartAxes.z,
-        ReportChartAxes.noise,
-      ],
-    ),
-    ReportChartPagePlan(
-      pageNumber: 3,
       axes: <ChartAxisSpec>[
         ReportChartAxes.position,
         ReportChartAxes.speed,
         ReportChartAxes.accel,
         ReportChartAxes.jerk,
+      ],
+    ),
+    ReportChartPagePlan(
+      pageNumber: 3,
+      axes: <ChartAxisSpec>[
+        ReportChartAxes.x,
+        ReportChartAxes.y,
+        ReportChartAxes.z,
+        ReportChartAxes.noise,
       ],
     ),
   ];
@@ -154,7 +156,7 @@ class ReportChartPageRenderer {
   }
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: draw
   /// 목적: 차트 쪽 한 장을 문서에 더한다. 순서대로 그린다.
   ///       1. 서식 이미지를 깔고 상단 · 하단 로고만 새 원본으로 덮는다
@@ -164,11 +166,12 @@ class ReportChartPageRenderer {
   ///       시계열이 빈 축도 축 틀까지는 그려진다. 마이크 권한이 없어
   ///       소음이 0 으로만 들어온 측정이 그렇다. 그때도 자리를 비우지
   ///       않는 것이 맞다 — 비우면 서식이 바뀐 것처럼 보인다.
-  ///       3쪽에만 공통 peak 세로선과 운동 지표 주석을 더한다. 2쪽은 유지한다.
+  ///       2쪽에만 공통 peak 세로선과 운동 지표 주석을 더한다.
+  ///       앱과 같은 설명은 시간축 아래에 세로선을 피해서 놓는다.
   /// 인자: result — 값을 가져올 측정 결과
   ///       plan — 그릴 쪽의 번호와 놓을 축 넷
   /// 반환: 문서에 더해진 차트 쪽
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   PdfPage draw({
     required MeasurementResult result,
     required ReportChartPagePlan plan,
@@ -230,13 +233,22 @@ class ReportChartPageRenderer {
         result: result,
       );
     }
-    if (plan.pageNumber == 3) {
+    if (plan.pageNumber == 2) {
       // → 로직 이동: ReportChartRenderer.drawMotionAnnotations()
       chartRenderer.drawMotionAnnotations(
         canvas,
         result: result,
         axes: plan.axes,
         boxes: ReportChartPageLayout.slots,
+      );
+    }
+    for (var index = 0; index < plan.axes.length; index++) {
+      // → 로직 이동: ReportChartRenderer.drawDescription()
+      chartRenderer.drawDescription(
+        canvas,
+        spec: plan.axes[index],
+        box: ReportChartPageLayout.slots[index],
+        result: result,
       );
     }
     return page;

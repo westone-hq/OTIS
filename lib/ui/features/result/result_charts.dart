@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:vibration_checker/adapter/report/report_chart_renderer.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/chart_axes.dart';
+import 'package:vibration_checker/domain/report/chart_description.dart';
 import 'package:vibration_checker/domain/report/chart_series.dart';
 import 'package:vibration_checker/domain/report/chart_peak_annotation.dart';
 import 'package:vibration_checker/ui/features/result/chart_annotation_layout.dart';
@@ -45,9 +46,11 @@ abstract final class _ChartSize {
 }
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: _ChartEntry
-/// 목적: 결과 화면에 그릴 그래프 하나의 정의. 축 사양과 카드 제목 · 빨간 점
-///       설명을 묶는다.
+/// 목적: 결과 화면에 그릴 그래프 하나의 정의. 축 사양과 카드 제목을
+///       묶고, 설명은 공통 ChartDescription에서 읽는다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 class _ChartEntry {
   /// 그릴 축의 사양. 범위 · 시계열 · 표시점 규칙은 리포트와 같은 것을 쓴다
   final ChartAxisSpec spec;
@@ -55,58 +58,27 @@ class _ChartEntry {
   /// 카드 제목. 지표 줄 이름과 같은 말로 쓴다
   final String title;
 
-  /// 그림 아래 빨간 점 설명
-  final String markerNote;
-
   /// 작성: 2026-10-27 10:00:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: _ChartEntry
   /// 목적: 그래프 정의를 받는다.
-  /// 인자: spec, title, markerNote — 위 필드 설명을 따른다
-  const _ChartEntry({
-    required this.spec,
-    required this.title,
-    required this.markerNote,
-  });
+  /// 인자: spec, title — 위 필드 설명을 따른다
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+  const _ChartEntry({required this.spec, required this.title});
 }
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 변수: _entries
-/// 목적: X · Y · Z · 소음 · 속도 · 하부층 기준 위치를 같은 시간축으로 보여준다.
-/// 근거: 인용 — 2026-12-03 사용자 승인 그래프 미리보기.
+/// 목적: 속도 · 위치 · X · Y · Z · 소음을 같은 시간축으로 차례로 보여준다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 const List<_ChartEntry> _entries = <_ChartEntry>[
-  _ChartEntry(
-    spec: ReportChartAxes.x,
-    title: 'X축 진동 [milli-G]',
-    markerNote: '최대 진동 · 하부층 기준 위치',
-  ),
-  _ChartEntry(
-    spec: ReportChartAxes.y,
-    title: 'Y축 진동 [milli-G]',
-    markerNote: '최대 진동 · 하부층 기준 위치',
-  ),
-  _ChartEntry(
-    spec: ReportChartAxes.z,
-    title: 'Z축 진동 [milli-G]',
-    markerNote: 'ptp: 정속 최대 · Jptp: 가감속 최대',
-  ),
-  _ChartEntry(
-    spec: ReportChartAxes.noise,
-    title: '소음 [dBA]',
-    // 소음 최대는 운행 구간 안에서 낸 값이라 구간 밖 더 큰 소리에는 찍지
-    // 않는다(리포트와 같다). 그 차이를 글로 밝힌다
-    markerNote: '최대 소음 · 하부층 기준 위치',
-  ),
-  _ChartEntry(
-    spec: ReportChartAxes.speed,
-    title: '속도 [m/s] · vel',
-    markerNote: '운행 속도',
-  ),
-  _ChartEntry(
-    spec: ReportChartAxes.position,
-    title: '거리 [m] · pos',
-    markerNote: '하부층 정지레벨 기준 위치',
-  ),
+  _ChartEntry(spec: ReportChartAxes.speed, title: '속도 [m/s] · vel'),
+  _ChartEntry(spec: ReportChartAxes.position, title: '거리 [m] · pos'),
+  _ChartEntry(spec: ReportChartAxes.x, title: 'X축 진동 [milli-G]'),
+  _ChartEntry(spec: ReportChartAxes.y, title: 'Y축 진동 [milli-G]'),
+  _ChartEntry(spec: ReportChartAxes.z, title: 'Z축 진동 [milli-G]'),
+  _ChartEntry(spec: ReportChartAxes.noise, title: '소음 [dBA]'),
 ];
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
@@ -145,7 +117,7 @@ class ResultCharts extends StatelessWidget {
   }
 
   /// 작성: 2026-10-27 10:00:00 · 박건준
-  /// 수정: 2026-12-07 11:00:00 · Codex
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: _buildCard
   /// 목적: 그래프 하나를 카드로 만든다. 제목 → 그림 → 빨간 점 · 가로축
   ///       설명 순서다. 시계열이 비었거나 소음 표본이 전부 미측정(0)이면
@@ -156,7 +128,7 @@ class ResultCharts extends StatelessWidget {
   /// 인자: context — 이 위젯이 어디에 놓이는지 알려주는 값
   ///       entry — 그래프 정의
   /// 반환: 그래프 카드 위젯
-  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   Widget _buildCard(BuildContext context, _ChartEntry entry) {
     // → 로직 이동: ReportChartAxes.seriesOf()
     final values = ReportChartAxes.seriesOf(entry.spec, result); // 그릴 값
@@ -212,7 +184,8 @@ class ResultCharts extends StatelessWidget {
               },
             ),
             const SizedBox(height: AppDims.gap),
-            Text('가로: 시간 [s] · ${entry.markerNote}', style: AppText.caption),
+            // → 로직 이동: ChartDescription.forAxis()
+            Text(ChartDescription.forAxis(entry.spec)!, style: AppText.caption),
             if (annotations.any((a) => !a.isTransient && a.positionM == null))
               Text('최대 위치 정보가 없는 기록입니다', style: AppText.caption),
           ],

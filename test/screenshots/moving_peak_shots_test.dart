@@ -18,9 +18,10 @@ import '../support/reference_records.dart';
 import 'shot_harness.dart';
 
 /// 작성: 2026-12-08 10:40:44 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 함수: main
 /// 목적: 동일 입력의 수정 전후 PDF·앱 그래프·결과 목록 비교 자료를 남긴다.
-/// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('운행 구간 peak 수정 전후 캡처', (tester) async {
@@ -68,6 +69,31 @@ void main() {
         await MeasurementRepository.instance.save(entry.value);
       });
     }
+    for (final name in [
+      'FIELD_PATTERN_UP',
+      'FIELD_PATTERN_DOWN',
+      'SIMULATED_UP',
+    ]) {
+      setShotSize(tester, const Size(412, 2600)); // 여섯 카드를 한 화면에 담는 비교 캡처
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: shotKey,
+          child: MaterialApp(
+            theme: shotTheme(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ResultCharts(result: cases[name]!),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      await capture(tester, '${name}_all_graphs');
+      expect(tester.takeException(), isNull, reason: '$name 그래프와 설명');
+      await tester.pumpWidget(const SizedBox());
+    }
+    setShotSize(tester, const Size(412, 915)); // 실제 폰 크기로 복원한다
     final result = cases['FIELD_PATTERN_UP']!; // 같은 입력의 앱 비교
     await tester.pumpWidget(
       RepaintBoundary(

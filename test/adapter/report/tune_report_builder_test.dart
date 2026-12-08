@@ -89,10 +89,12 @@ int _pageCount(List<int> bytes) {
 }
 
 /// 작성: 2026-09-26 09:30:00 · 박건준
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 함수: main
 /// 목적: 리포트 한 부 만들기를 시험한다. 1쪽과 차트 두 쪽이 한 문서에
 ///       차례대로 담기는지, 그리고 자산을 한 번만 읽는 것이 실제로 파일을
 ///       가볍게 하는지를 본다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -118,7 +120,7 @@ void main() {
       await file.writeAsBytes(bytes);
     });
 
-    test('2쪽 소음 차트에 평균선과 최댓값 표시점이 붙는다', () async {
+    test('3쪽 소음 차트에 평균선과 최댓값 표시점이 붙는다', () async {
       // 원본 리포트가 소음 차트에만 붙이는 표시 둘이다. 눈으로만 보면
       // 다음에 지워져도 모르므로 값으로 못박아 둔다
       final bytes = await (await TuneReportBuilder.load()).build(
@@ -127,27 +129,31 @@ void main() {
       final charts = pdfChartStreams(bytes); // 차트가 그려진 쪽들
 
       expect(charts.length, 2, reason: '차트 쪽은 둘');
-      final page2 = charts.first; // 소음 차트가 있는 쪽
+      final vibrationPage = charts.last; // 소음 차트가 있는 쪽
       expect(
         ReportChartRenderer.guideDashPattern.length,
         2,
         reason: '아래 무늬 문자열이 이 상수에서 온다',
       );
-      expect('[2.3 2.3] 0 d'.allMatches(page2).length, 1, reason: '평균 기준선 한 줄');
       expect(
-        '$markerColorOperand RG'.allMatches(page2).length,
+        '[2.3 2.3] 0 d'.allMatches(vibrationPage).length,
+        1,
+        reason: '평균 기준선 한 줄',
+      );
+      expect(
+        '$markerColorOperand RG'.allMatches(vibrationPage).length,
         2,
         reason: '평균선과 최댓값 상자 테두리를 붉게 긋는다',
       );
       expect(
-        '$markerColorOperand rg'.allMatches(page2).length,
+        '$markerColorOperand rg'.allMatches(vibrationPage).length,
         2,
         reason: '표시점과 그 값 두 가지를 붉게 채운다',
       );
       expect(
-        '[2.3 2.3] 0 d'.allMatches(charts.last).length,
+        '[2.3 2.3] 0 d'.allMatches(charts.first).length,
         0,
-        reason: '3쪽 차트에는 붙지 않는다',
+        reason: '2쪽 운동 차트에는 붙지 않는다',
       );
     });
 

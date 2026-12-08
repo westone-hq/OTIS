@@ -435,6 +435,7 @@ class CaptureConfig {
   static const double zoneSteadyAccelMps2 = 0.03;
 
   /// 작성: 2026-10-22 15:40:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 변수: zoneTransientPaddingMs
   /// 목적: 가감속 구간(수직 Jptp)을 운행(|v| > `zoneRunSpeedMps`) 시작 앞 ·
   ///       끝 뒤로 넓히는 길이 (밀리초). 속도가 문턱을 넘기 전의 출발 충격
@@ -455,7 +456,8 @@ class CaptureConfig {
   ///       넓히기 전 ride_reference Jptp 7.4 는 원본 18.9 의 −61% 라, OTIS 는
   ///       출발 · 정지 충격을 Jptp 에 넣는 것으로 본다. 다만 0.4초 18.9 /
   ///       0.5초 25.7 로 경계에 민감하고 원본 기록 하나에 맞춘 값이다. Jptp 는
-  ///       판정 없이 2쪽 수직 차트에만 적는다(2026-10-22 리뷰 결정 "유지")
+  ///       판정 없이 3쪽 수직 차트에만 적는다(2026-10-22 리뷰 결정 "유지")
+  ///       인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   static const int zoneTransientPaddingMs = 400;
 
   /// 작성: 2026-10-21 13:10:00 · 박건준

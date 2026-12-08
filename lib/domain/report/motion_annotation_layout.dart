@@ -18,9 +18,10 @@ typedef MotionRect = ({
 });
 
 /// 작성: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: MotionAnnotationLayout
-/// 목적: 3쪽 주석을 틀 안에 두고 다른 라벨 · 점 · 파형을 피할 빈 곳을 찾는다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림
+/// 목적: 2쪽 주석을 틀 안에 두고 다른 라벨 · 점 · 파형을 피할 빈 곳을 찾는다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 abstract final class MotionAnnotationLayout {
   /// 작성: 2026-12-06 19:04:54 · Codex
   /// 함수: overlaps

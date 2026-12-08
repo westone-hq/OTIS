@@ -2,10 +2,11 @@ import 'package:vibration_checker/domain/report/report_layout.dart';
 import 'package:vibration_checker/domain/report/report_page1_layout.dart';
 
 /// 작성: 2026-09-15 19:43:50 · 박건준
-/// 수정: 2026-10-28 15:10:01 · 박희정
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 클래스: ReportChartPageLayout
 /// 목적: 차트 쪽의 자리들을 담는다. 머리말 네 칸과 차트 네 자리가 있다.
 ///       1쪽과 달리 쪽 번호 칸이 있고, 쪽 제목이 금색으로 들어간다.
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 class ReportChartPageLayout {
   /// 작성: 2026-09-15 19:43:50 · 박건준
   /// 수정: 2026-10-21 17:10:00 · 박건준
@@ -76,6 +77,24 @@ class ReportChartPageLayout {
 
   /// 차트 자리의 세로 길이 (픽셀). 네 자리가 모두 같다
   static const int slotHeight = 198;
+
+  /// 작성: 2026-12-08 13:18:00 · Codex
+  /// 변수: descriptionOffset
+  /// 목적: 축 틀 아래끝에서 설명 중심까지의 거리(px). 기존 시간축 글자 아래를 비운다.
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+  static const int descriptionOffset = 110;
+
+  /// 작성: 2026-12-08 13:18:00 · Codex
+  /// 변수: descriptionSize
+  /// 목적: 그래프 아래 설명의 글자 크기(px). peak 라벨과 비슷한 7.4pt이다.
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+  static const int descriptionSize = 28;
+
+  /// 작성: 2026-12-08 13:18:00 · Codex
+  /// 변수: descriptionGuideGap
+  /// 목적: 설명과 연속된 빨간 세로선 사이에 확보할 가로 여백(px).
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+  static const int descriptionGuideGap = 24;
 
   /// 작성: 2026-09-15 19:43:50 · 박건준
   /// 변수: slots

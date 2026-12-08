@@ -207,15 +207,16 @@ abstract final class RideWeighting {
       SosSection.sosfilt(wd(sampleRateHz), series);
 
   /// 작성: 2026-10-15 16:50:04 · 박건준
-  /// 수정: 2026-10-23 00:00:00 · 박건준
+  /// 수정: 2026-12-08 13:18:00 · Codex
   /// 함수: vertical
   /// 목적: 수직(Z) 진동에 1Hz 고역(양방향)을 건 뒤 Wk 가중을 한 방향으로
   ///       건다. 고역이 승강기 가감속을 빼므로 차트에서도 가감속 경사가
-  ///       사라진다 — 가감속은 3쪽 가속도 차트가 따로 보여 준다.
+  ///       사라진다 — 가감속은 2쪽 가속도 차트가 따로 보여 준다.
   /// 인자: series — 수직 진동 시계열 (mg). 고역 덧붙임 길이
   ///       (`Butterworth.padLength()`)보다 길어야 한다
   ///       sampleRateHz — 표본 속도 (Hz)
   /// 반환: 가중한 시계열 (mg, 같은 길이)
+  /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
   static List<double> vertical(List<double> series, double sampleRateHz) {
     // → 로직 이동: _verticalHighpass()
     final highpass = _verticalHighpass(sampleRateHz); // 가감속을 빼는 고역 구간

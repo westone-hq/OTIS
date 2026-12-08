@@ -89,7 +89,7 @@ MeasurementResult _result() {
 }
 
 /// 작성: 2026-09-17 10:05:00 · 박건준
-/// 수정: 2026-12-03 16:13:22 · Codex
+/// 수정: 2026-12-08 13:18:00 · Codex
 /// 함수: main
 /// 목적: 차트 축 사양을 시험한다(렌더러 시험에서 옮겼다).
 ///       1. 축마다 세로축 범위 — 최소 범위를 지키는지, 넘치면 넓어지는지,
@@ -97,6 +97,7 @@ MeasurementResult _result() {
 ///       2. 눈금 만들기 — 마지막 눈금이 축 위끝에 정확히 떨어지는지
 ///       3. 축마다 그릴 시계열 고르기
 ///       4. 빨간 점 두 지점 고르기 — 리포트와 결과 화면이 같이 쓴다
+/// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
 void main() {
   test('일정한 속도 · 위치도 음수나 기본 범위 밖에서 축 안에 들어간다', () {
     for (final axis in [ReportChartAxes.speed, ReportChartAxes.position]) {
@@ -140,7 +141,7 @@ void main() {
       expect(range.max, greaterThanOrEqualTo(999.0));
     });
 
-    test('3쪽 위치 · 속도 축은 OTIS 처럼 데이터 폭의 10% 씩 바깥이다', () {
+    test('2쪽 위치 · 속도 축은 OTIS 처럼 데이터 폭의 10% 씩 바깥이다', () {
       // OTIS 리포트 3쪽에서 잰 값(2026-10-21 점검 지시). 오차는 축 폭의 3%
       void expectRange(
         ChartAxisSpec spec,
