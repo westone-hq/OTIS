@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:vibration_checker/adapter/storage/measurement_repository.dart';
+import 'package:vibration_checker/adapter/storage/storage_file_access.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/ui/features/result/result_charts_screen.dart';
 import 'package:vibration_checker/ui/features/result/result_screen.dart';
@@ -99,13 +100,16 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-12-08 11:07:57 · Codex
+/// 수정: 2026-12-08 16:31:14 · Codex
 /// 함수: main
 /// 목적: 최대 중심 여섯 지표 · 평균 숨김 · 결과 비교 · 그래프 이동을 검사한다.
 ///       신규 기록은 중립 측정 구간으로, 기존 방향 기록은 출발 → 도착으로 표시한다.
 ///       재실행은 방향을 묻거나 과거 하중을 요구하지 않고 남은 현장 정보로 시작한다.
 ///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
 /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
+///       최종 시험의 임시 폴더 정리에서 Windows 공유 잠금 32가 재현되어
+///       기존 제한 재시도만 사용한다. 화면 검증과 제품 코드는 바꾸지 않는다.
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -115,7 +119,9 @@ void main() {
   });
 
   tearDown(() async {
-    if (await temp.exists()) await temp.delete(recursive: true);
+    if (await temp.exists()) {
+      await StorageFileAccess.retry(() => temp.delete(recursive: true));
+    }
   });
 
   testWidgets('평균은 숨기고 최대와 소음 · 거리 · 속도 여섯 줄만 경고와 함께 표시', (tester) async {

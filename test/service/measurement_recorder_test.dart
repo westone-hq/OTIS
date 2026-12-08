@@ -138,10 +138,12 @@ GridResampler _filledResampler({
   return resampler;
 }
 
+/// 수정: 2026-12-08 16:22:00 · Codex
 /// 함수: main
 /// 목적: 측정 저장 결과와 원본 이동·실패 사유를 검사한다. Windows에서 시험
 ///       파일을 잠깐 잡은 경우 정리도 공통 파일 접근 정책으로 처리한다.
 /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -566,7 +568,7 @@ void main() {
         saved?.signalConditioning,
         'baseline+lp40bw4zp+rs100+iso18738(wd,zhp1wk)+devcomp(unknown,none)'
         '+motion(v>0.05,pad500ms)+jerk(lp1.6bw4zp)+acc(lp10.0bw4zp)'
-        '+movingPeaks(v1,enter0.05,exit0.03,min1000ms,travel0.5m,inset200ms,guard1000ms,rest1000ms)'
+        '+movingPeaks(v1,enter0.05,exit0.03,min1000ms,travel0.5m,inset200ms,guard1000ms)'
         '+noise(A,fast,+105.2)',
       );
 

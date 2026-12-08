@@ -17,18 +17,22 @@ import '../../support/moving_run_records.dart';
 import '../../support/reference_records.dart';
 
 /// 작성: 2026-12-08 10:40:44 · Codex
-/// 수정: 2026-12-08 13:18:00 · Codex
+/// 수정: 2026-12-08 16:15:19 · Codex
 /// 함수: main
 /// 목적: 시작·문 소음·중간 정지 제외, 여러 운행의 peak·A95·위치 정합성을 검사한다.
 /// 근거: 인용 — 2026-12-08 OTIS 추가 요청: 그래프 순서 변경, PDF 그래프 설명 추가
+///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
 void main() {
   for (final down in [false, true]) {
-    test('앞 버림으로 시작 흔들림이 잘려 정지 기준을 잃으면 위치 없음 down=$down', () {
+    test('단순 속도 정책은 잘린 충격의 잔류 속도를 보정하지 않는다 down=$down', () {
       final grid = fieldNativeGrid(downward: down, truncatedShake: true);
       final r = assembleMovingGrid(grid, 'TRUNCATED_SHAKE');
-      expect(r.movingAnalysis!.runs, isEmpty);
-      expect(r.movingAnalysis!.peaks, isEmpty);
-      expect(resultWarnings(r).join(), contains('위치 정보 없음'));
+      expect(r.movingAnalysis!.runs, isNotEmpty);
+      expect(r.noiseMax, 95, reason: '정지 중 소음까지 선택되는 알려진 위험을 숨기지 않는다');
+      expect(
+        r.movingAnalysis!.peaks['noise']!.index / r.sampleRate + .5,
+        inInclusiveRange(13, 26),
+      );
       final motion = Kinematics.derive(
         grid.samples.map((s) => s.zMg).toList(),
         100,

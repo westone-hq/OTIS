@@ -179,7 +179,7 @@ class SignalConditioner {
       '+rs${config.conditionedRateHz}';
 
   /// 작성: 2026-10-07 02:01:58 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-08 15:54:55 · Codex
   /// 함수: condition
   /// 목적: 격자 하나를 처리한다. 순서대로 진행한다.
   ///       1. 차단 주파수가 재표본 속도의 절반보다 낮은지 확인한다. 아니면
@@ -205,6 +205,7 @@ class SignalConditioner {
   /// 근거: 표준 — 재표본 속도의 절반 위 성분은 재표본 뒤 절반 아래로 접혀
   ///       들어와(앨리어싱) 없는 진동처럼 보인다. 필터가 그 위를 먼저
   ///       깎아야 한다
+  ///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
   ConditionedGrid condition(GridResampleResult grid) {
     if (config.lowpassCutoffHz * 2 >= config.conditionedRateHz) {
       throw ArgumentError.value(
@@ -339,6 +340,7 @@ class SignalConditioner {
         headTrimmedRows: grid.headTrimmedRows,
         tailTrimmedRows: grid.tailTrimmedRows,
         edgeTrimmedRows: grid.edgeTrimmedRows,
+        trimmedEdgeNs: grid.trimmedEdgeNs,
         rawMaxSpanNs: grid.rawMaxSpanNs,
         gravityMaxSpanNs: grid.gravityMaxSpanNs,
         degenerateSpanCount: grid.degenerateSpanCount,

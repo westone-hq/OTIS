@@ -69,7 +69,7 @@ class MeasurementAssembleResult {
 /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
 class MeasurementAssembler {
   /// 작성: 2026-09-15 13:08:37 · 박건준
-  /// 수정: 2026-12-08 11:07:57 · Codex
+  /// 수정: 2026-12-08 15:54:55 · Codex
   /// 함수: assemble
   /// 목적: 기존 입력 검증·운동량·가중 계산 후 유효 운행별 최대와 A95를 낸다.
   ///       값·대표 첨자·위치·운행 번호를 함께 보존해 표와 그래프가 재검색하지 않는다.
@@ -79,6 +79,7 @@ class MeasurementAssembler {
   ///       worker — 저장 시점 작업자, deviceManufacturer/deviceModel — 기종 보정 정보
   /// 반환: 측정 결과와 기존 적분 구간 또는 입력 검증 실패 사유
   /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  ///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
   static MeasurementAssembleResult assemble({
     required GridResampleResult grid,
     required SiteInfo site,
@@ -198,6 +199,7 @@ class MeasurementAssembler {
       noise: noiseSeries,
       rate: sampleRate,
       enabled: canWeight,
+      trimmedEdgeNs: grid.trimmedEdgeNs, // 앞뒤 1초 보호에 이미 버린 시간 포함
     ); // 모든 유효 운행을 독립 평가한 결과
     final xPeak = analysis.peaks['x']; // 선택한 X 최대
     final yPeak = analysis.peaks['y']; // 선택한 Y 최대

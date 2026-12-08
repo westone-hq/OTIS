@@ -39,9 +39,13 @@ class _Paths extends PathProviderPlatform {
 }
 
 /// 작성: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-08 16:22:00 · Codex
 /// 함수: main
 /// 목적: 새 이름과 과거 3종 접두어의 조회 · 캐시 · 재생성 · 첨부를 함께 검증한다.
 /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 호환 검증
+///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
+///       최종 호환 시험에서 Windows 임시 PDF 공유 잠금 오류 32가 재현되어
+///       기존 StorageFileAccess 제한 재시도만 적용한다. 검증 내용은 유지한다.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final repo = MeasurementRepository.instance; // 제품 저장 경로 그대로 사용한다
@@ -80,7 +84,9 @@ void main() {
       }
       final cached = (await repo.ensureReportPdf(original.id))!;
       expect(await cached.readAsString(), 'existing REPORT');
-      await cached.delete(); // 본 테스트가 만든 PDF 대역만 지운다
+      await StorageFileAccess.retry(
+        () => cached.delete(),
+      ); // 임시 PDF 공유 잠금만 제한 재시도
       final pdf = (await repo.ensureReportPdf(original.id))!;
       expect(
         pdf.uri.pathSegments.last,

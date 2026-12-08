@@ -165,43 +165,46 @@ class MovingPeakAnalysis {
       zones = Map.unmodifiable(zones);
 
   /// 작성: 2026-12-08 10:40:44 · Codex
-  /// 수정: 2026-12-08 11:07:57 · Codex
+  /// 수정: 2026-12-08 15:54:55 · Codex
   /// 함수: methodLabel
   /// 목적: 저장 진단에 실제 운행 문턱과 여유를 남긴다.
   /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  ///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
   static String get methodLabel =>
       'movingPeaks(v$version,'
       'enter${CaptureConfig.analysisEnterSpeedMps},exit${CaptureConfig.analysisExitSpeedMps},'
       'min${CaptureConfig.analysisMinimumRunMs}ms,travel${CaptureConfig.analysisMinimumTravelM}m,'
-      'inset${CaptureConfig.analysisBoundaryInsetMs}ms,guard${CaptureConfig.analysisCaptureGuardMs}ms,'
-      'rest${CaptureConfig.analysisInitialRestMs}ms)';
+      'inset${CaptureConfig.analysisBoundaryInsetMs}ms,guard${CaptureConfig.analysisCaptureGuardMs}ms)';
 
   /// 작성: 2026-12-08 10:40:44 · Codex
-  /// 수정: 2026-12-08 11:07:57 · Codex
+  /// 수정: 2026-12-08 15:54:55 · Codex
   /// 함수: detectRuns
-  /// 목적: 속도에서 같은 방향의 연속 운행을 찾고 양 끝·짧은 움직임을 뺀다.
-  ///       속도나 위치가 끊긴 곳, 정지, 반전은 연결하지 않는다.
-  ///       시작 보호 뒤 연속 정지가 확인되기 전에는 평가를 허용하지 않는다.
+  /// 목적: 속도에서 모든 독립 운행을 찾는다. 사전 정지 확인으로 첫 운행을 버리지 않는다.
+  ///       원래 기록의 양 끝 1초 보호에 전처리에서 이미 버린 시간을 포함한다.
+  ///       적분 속도가 떠 있는 정지를 별도로 보정하거나 제외하지는 않는다.
   /// 인자: speed — 원래 속도 (m/s), position — 원래 하부층 위치 (m), rate — Hz
+  ///       trimmedEdgeNs — 격자 생성에서 이미 버린 한쪽 끝 시간 (ns)
   /// 반환: 유효 운행. 적분·total·최대 속도는 바꾸지 않는다.
   /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  ///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
   static List<MovingRun> detectRuns(
     List<double> speed,
     List<double> position,
-    double rate,
-  ) {
+    double rate, {
+    int trimmedEdgeNs = 0,
+  }) {
     if (!rate.isFinite || rate <= 0) return const [];
     final n = math.min(speed.length, position.length); // 대응 가능한 표본 수
     final inset = (CaptureConfig.analysisBoundaryInsetMs * rate / 1000).ceil();
-    final guard = (CaptureConfig.analysisCaptureGuardMs * rate / 1000).ceil();
+    final remainingGuardNs = math.max(
+      0,
+      CaptureConfig.analysisCaptureGuardMs * 1000000 - trimmedEdgeNs,
+    ); // 이미 제외한 시간과 합쳐 원래 기록의 앞뒤 각 1초
+    final guard = (remainingGuardNs * rate / 1000000000).ceil();
     final minimum = (CaptureConfig.analysisMinimumRunMs * rate / 1000).ceil();
     final runs = <MovingRun>[]; // 독립된 운행
     var start = -1; // 문턱 진입 첨자
     var sign = 0; // 현재 운행 부호
-    final restMinimum = (CaptureConfig.analysisInitialRestMs * rate / 1000)
-        .ceil();
-    var restRows = 0; // 보호 뒤 연속 정지 표본 수
-    var initialRest = false; // 시작 충격 뒤 속도가 정지로 돌아왔는지
     void finish(int last) {
       final s = math.max(start + inset, guard); // 시작 보호 안쪽
       final e = math.min(last - inset, n - 1 - guard); // 끝 보호 안쪽
@@ -218,14 +221,6 @@ class MovingPeakAnalysis {
       final v = speed[i]; // 부호 있는 원래 속도
       final valid = v.isFinite && position[i].isFinite && position[i] >= 0;
       final direction = v > 0 ? 1 : -1; // 0은 문턱에서 제외
-      if (!initialRest) {
-        restRows =
-            i >= guard && valid && v.abs() < CaptureConfig.analysisExitSpeedMps
-            ? restRows + 1
-            : 0;
-        if (restRows < restMinimum) continue;
-        initialRest = true;
-      }
       if (start >= 0 &&
           (!valid ||
               v.abs() < CaptureConfig.analysisExitSpeedMps ||
@@ -245,13 +240,16 @@ class MovingPeakAnalysis {
   }
 
   /// 작성: 2026-12-08 10:40:44 · Codex
+  /// 수정: 2026-12-08 15:54:55 · Codex
   /// 함수: evaluate
   /// 목적: 운행별 후보를 원본 첨자 그대로 비교한다. 정지를 이어 붙이지 않는다.
   ///       A95는 각 운행 반주기 후보 전체의 95백분위이며 A95끼리 평균내지 않는다.
   /// 인자: speed, position, accelSmooth, accelChart — 원래 운동량,
   ///       axes — 가중 x/y/z, noise — dBA, rate — Hz, enabled — 가중 가능 여부
+  ///       trimmedEdgeNs — 양 끝 보호에서 중복 차감하지 않을 전처리 시간 (ns)
   /// 반환: 구간·최대 선택·A95. 운행 없음은 빈 선택으로 정상 반환한다.
   /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+  ///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
   static MovingPeakAnalysis evaluate({
     required List<double> speed,
     required List<double> position,
@@ -261,9 +259,12 @@ class MovingPeakAnalysis {
     required List<double> noise,
     required double rate,
     bool enabled = true,
+    int trimmedEdgeNs = 0,
   }) {
     // → 로직 이동: detectRuns()
-    final runs = enabled ? detectRuns(speed, position, rate) : <MovingRun>[];
+    final runs = enabled
+        ? detectRuns(speed, position, rate, trimmedEdgeNs: trimmedEdgeNs)
+        : <MovingRun>[];
     final peaks = <String, RunPeak>{}; // 전 운행 중 최대
     final values = <String, List<double>>{}; // 각 축 A95 후보
     final zones = <int, MotionZones>{}; // 운행별 Z 영역

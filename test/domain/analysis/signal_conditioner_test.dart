@@ -87,11 +87,13 @@ List<List<double>> _readColumns(String path, {required int headerLines}) {
 }
 
 /// 작성: 2026-10-07 02:01:58 · 박건준
+/// 수정: 2026-12-08 16:15:19 · Codex
 /// 함수: _grid
 /// 목적: 기본 설정 간격(256Hz)의 시험용 격자를 만든다. 집계값을 모두 서로
 ///       다른 0 아닌 값으로 둬, 처리 결과가 그대로 옮겼는지 볼 수 있게 한다.
 /// 인자: samples — 격자 행 목록
 /// 반환: 시험용 격자 환산 결과
+/// 근거: 인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
 GridResampleResult _grid(List<GridSample> samples) {
   return GridResampleResult(
     samples: samples,
@@ -105,6 +107,7 @@ GridResampleResult _grid(List<GridSample> samples) {
     headTrimmedRows: 16,
     tailTrimmedRows: 17,
     edgeTrimmedRows: 18,
+    trimmedEdgeNs: 500000000,
     rawMaxSpanNs: 19,
     gravityMaxSpanNs: 20,
     degenerateSpanCount: 21,
@@ -151,11 +154,12 @@ List<double> _conditionNoise(List<double> noise) {
 }
 
 /// 작성: 2026-10-07 01:44:43 · 박건준
-/// 수정: 2026-12-08 11:07:57 · Codex
+/// 수정: 2026-12-08 16:15:19 · Codex
 /// 함수: main
 /// 목적: 지표 계산 전 신호 처리가 SciPy 1.18.1 과 같은 결과를 내는지
 ///       시험한다.
 /// 근거: 인용 — 2026-12-08 OTIS 통화: pos 값이 최하층 기준 운행 중 peak 위치와 맞아야 함
+///       인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
 void main() {
   test('40Hz 4차 버터워스 계수가 SciPy butter() 와 1e-8 이내로 맞는다', () {
     final sections = _defaultSections(); // 설계한 2차 구간
@@ -249,6 +253,7 @@ void main() {
     final grid = result.grid; // 100Hz 격자
     expect(grid.gridIntervalNs, 10000000);
     expect(grid.t0Ns, input.t0Ns);
+    expect(grid.trimmedEdgeNs, input.trimmedEdgeNs);
     expect(
       [
         grid.rawUsedCount,

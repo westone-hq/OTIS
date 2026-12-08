@@ -40,12 +40,13 @@ class GridSample {
 }
 
 /// 작성: 2026-08-19 08:04:05 · 박건준
-/// 수정: 2026-10-05 10:00:11 · 박건준
+/// 수정: 2026-12-08 15:54:55 · Codex
 /// 클래스: GridResampleResult
 /// 목적: 격자 환산 결과와 환산 과정에서 폐기·이상으로 집계된 수치를 함께 담는다.
 ///       실측되지 않은 값을 0 등으로 대신 채우면 실제 측정처럼 보여
 ///       구분할 수 없게 된다. 그래서 값을 채우는 대신 몇 개나
 ///       폐기됐는지만 집계해 결과에 함께 싣는다.
+/// 근거: 인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
 class GridResampleResult {
   /// 작성: 2026-08-19 08:04:05 · 박건준
   /// 수정: 2026-10-05 10:00:11 · 박건준
@@ -61,6 +62,7 @@ class GridResampleResult {
   ///       droppedLinearCount — linear 종류라서 버린 이벤트 수
   ///       headTrimmedRows — 시작단에서 생성하지 않은 행 수
   ///       tailTrimmedRows — 끝단에서 생성하지 않은 행 수
+  ///       trimmedEdgeNs — 앞뒤에서 이미 제외한 각각의 시간 (ns), 기본 0
   ///       edgeTrimmedRows — 시작 · 종료 충격을 빼려고 앞뒤에서 버린 행
   ///       수의 합. 안 주면 0
   ///       rawMaxSpanNs — raw 이벤트 사이 최대 간격 (나노초)
@@ -79,6 +81,7 @@ class GridResampleResult {
     required this.headTrimmedRows,
     required this.tailTrimmedRows,
     this.edgeTrimmedRows = 0,
+    this.trimmedEdgeNs = 0,
     required this.rawMaxSpanNs,
     required this.gravityMaxSpanNs,
     required this.degenerateSpanCount,
@@ -126,7 +129,7 @@ class GridResampleResult {
   /// 격자 행 목록 (등간격 보장)
   final List<GridSample> samples;
 
-  /// 격자 0번 행의 시각 (나노초). raw·gravity 가 둘 다 확보된 첫 시각
+  /// 격자 0번 행 시각 (ns). raw·gravity 겹침 시작에 trimmedEdgeNs를 더한 값
   final int t0Ns;
 
   /// 격자 간격 (나노초)
@@ -158,6 +161,9 @@ class GridResampleResult {
   /// 시작 · 종료 입력 충격을 빼려고 두 센서가 겹친 구간의 앞뒤에서 버린 행
   /// 수의 합 (`CaptureConfig.edgeTrimMs` 참고). 실패한 결과면 0
   final int edgeTrimmedRows;
+
+  /// 격자를 만들 때 이미 제외한 한쪽 끝 시간 (ns). 직접 만든 미버림 격자는 0
+  final int trimmedEdgeNs;
 
   /// raw 이벤트 사이 최대 간격 (나노초). 결손 판단용 참고값
   final int rawMaxSpanNs;
@@ -343,7 +349,7 @@ class GridResampler {
   }
 
   /// 작성: 2026-08-19 08:04:05 · 박건준
-  /// 수정: 2026-10-10 11:54:43 · 박건준
+  /// 수정: 2026-12-08 15:54:55 · Codex
   /// 함수: resample
   /// 목적: 센서에서 들어오는 raw(가속도 원본) · gravity(중력 성분) 값은
   ///       일정한 시간 간격으로 오지 않는다. 이 함수는 그 값들을 갖고,
@@ -361,6 +367,7 @@ class GridResampler {
   ///       만나면 표 없이 사유만 담긴 실패 결과를 대신 반환한다
   /// 식: t(n) = (t0Ns + edgeTrimNs) + n x gridIntervalNs
   ///     motion(n) = motionOf(raw(n), gravity(n))
+  /// 근거: 인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
   GridResampleResult resample() {
     final intervalNs = config.idealIntervalNs; // 표 한 행 사이의 시간 간격(나노초)
 
@@ -484,6 +491,7 @@ class GridResampler {
       headTrimmedRows: headTrimmedRows,
       tailTrimmedRows: tailTrimmedRows,
       edgeTrimmedRows: edgeTrimmedRows,
+      trimmedEdgeNs: trimNs,
       rawMaxSpanNs: rawCursor.maxSpanNs,
       gravityMaxSpanNs: gravityCursor.maxSpanNs,
       degenerateSpanCount:

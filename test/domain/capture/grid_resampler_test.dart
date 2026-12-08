@@ -58,11 +58,13 @@ GridResampler _resampler(
 }
 
 /// 작성: 2026-10-05 10:03:35 · 박건준
+/// 수정: 2026-12-08 16:15:19 · Codex
 /// 함수: main
 /// 목적: 격자 환산이 시작 · 종료 입력 충격을 빼려고 앞뒤 0.5초씩 버리는지,
 ///       너무 짧은 측정은 사유와 함께 실패하는지, 화면을 아래로 놓은 거치에
 ///       맞춰 Y · Z 부호를 뒤집는지, 수직이 거치 방향과 상관없이 물리
 ///       부호인지 시험한다.
+/// 근거: 인용 — 2026-12-08 최종 점검: 빠른 출발 첫 운행 누락 해결(1초 정지 확인 삭제)
 void main() {
   test('두 센서가 겹친 구간의 앞뒤 0.5초씩을 버린다', () {
     final result = _resampler(1024).resample(); // 4초 남짓 측정의 환산 결과
@@ -71,6 +73,7 @@ void main() {
 
     expect(result.isSuccess, isTrue, reason: '${result.failureReason}');
     expect(result.edgeTrimmedRows, closeTo(2 * perSide, 1));
+    expect(result.trimmedEdgeNs, config.edgeTrimNs);
     // 겹친 구간은 늦게 시작한 중력 첫 값에서 시작한다
     const overlapStartNs = (1000000 + _gravityLagUs) * 1000; // 겹침 시작
     expect(result.t0Ns, overlapStartNs + config.edgeTrimNs);
