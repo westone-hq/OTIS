@@ -34,15 +34,17 @@ List<String> _labels(ChartAxisSpec spec, List<double> values) {
 }
 
 /// 작성: 2026-10-23 12:30:00 · 박건준
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
-/// 목적: 리포트 3쪽 가속도 · 저크 축의 눈금 라벨을 본다(2026-10-23).
+/// 목적: 리포트 2쪽 가속도 · 저크 축의 눈금 라벨을 본다.
 ///       - 거의 정지한 기록(최대 절댓값 0.001 · 0.01 · 0.024 · 0.03)에서도
 ///         이웃 라벨이 같은 숫자로 겹치지 않는다
 ///       - 운행 기록(ride_reference · 개발폰 처리 픽스처)은 정지 바닥
 ///         (`ReportChartAxes.motionlessPeak`)에 걸리지 않아 틀 · 눈금이
 ///         바닥 없는 규칙과 같다
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
-  group('거의 정지한 기록의 3쪽 눈금', () {
+  group('거의 정지한 기록의 2쪽 눈금', () {
     for (final peak in <double>[0.001, 0.01, 0.024, 0.03]) {
       for (final spec in <ChartAxisSpec>[
         ReportChartAxes.accel,
@@ -83,7 +85,7 @@ void main() {
     });
   });
 
-  group('운행 기록의 3쪽 축은 바닥 없는 규칙과 같다', () {
+  group('운행 기록의 2쪽 축은 바닥 없는 규칙과 같다', () {
     for (final entry in <String, String>{
       'ride_reference': rideReferencePath,
       'conditioning_input_dev_256hz':

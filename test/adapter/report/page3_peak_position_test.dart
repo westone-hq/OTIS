@@ -65,9 +65,10 @@ MeasurementResult _edgeRecord(MeasurementResult base) {
 }
 
 /// 작성: 2026-12-07 11:16:07 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
-/// 목적: 2쪽 위치 문구 · 앱/표 일치 · 결측 호환과 긴 라벨의 실제 배치를 검사한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+/// 목적: 3쪽 위치 문구 · 앱/표 일치 · 결측 호환과 긴 라벨의 실제 배치를 검사한다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final base = assembleRecord(rideReferencePath).result!; // 기존 실측 조립 경로
@@ -77,8 +78,8 @@ void main() {
     ReportChartAxes.z,
     ReportChartAxes.noise,
   ];
-  // PDF 2쪽의 네 축 순서
-  test('앱 · 1쪽 표 · 2쪽은 같은 저장 위치와 반올림을 사용한다', () {
+  // PDF 3쪽의 네 축 순서
+  test('앱 · 1쪽 표 · 3쪽은 같은 저장 위치와 반올림을 사용한다', () {
     for (final position in [0.0, 0.94, 1.75, 1234567.8]) {
       final result = base.copyWith(
         xPtpPositionM: position,
@@ -94,7 +95,7 @@ void main() {
             ? '최대 ${rows[i].display}'
             : ReportChartRenderer.ptpLabel(rows[i].value!);
         // 기존 PDF 최대값 표기는 유지한다
-        final pdf = ReportChartRenderer.peakLabel(prefix, position); // 2쪽 문구
+        final pdf = ReportChartRenderer.peakLabel(prefix, position); // 3쪽 문구
         final app = ChartPeakAnnotation.forAxis(axes[i], result).first.label;
         // Jptp가 아닌 앱 최대 주석
         expect(pdf, app);
@@ -120,7 +121,7 @@ void main() {
     );
   });
   for (final edge in [false, true]) {
-    test('실제 2쪽 라벨 경계 · Z 주석 분리 · A95 회피: 끝 peak $edge', () async {
+    test('실제 3쪽 라벨 경계 · Z 주석 분리 · A95 회피: 끝 peak $edge', () async {
       final result = edge ? _edgeRecord(base) : base; // 실제 기록 또는 끝점 경계
       final before = jsonEncode(result.toMap()); // 그리기 전 저장 데이터
       for (var i = 0; i < axes.length; i++) {

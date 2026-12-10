@@ -1,32 +1,32 @@
 import 'dart:math' as math;
 
 import 'package:vibration_checker/domain/analysis/half_cycle.dart';
+import 'package:vibration_checker/domain/analysis/travel_window.dart';
 import 'package:vibration_checker/domain/config/capture_config.dart';
 
 /// 작성: 2026-10-21 13:10:00 · 박건준
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 클래스: MotionZones
-/// 목적: 운행 한 번을 정속 구간과 가감속 구간으로 나눈 결과. 첨자는 100Hz
-///       격자 기준이고 끝 첨자를 포함한다.
-///       - 운행 = `runStartIndex` ~ `runEndIndex`
-///       - 정속 = `steadyStartIndex` ~ `steadyEndIndex`
-///       - 가감속 = 운행 − 정속 (운행 시작 ~ 정속 시작 앞, 정속 끝 뒤 ~
-///         운행 끝)
-///       OTIS 리포트 2쪽 수직 차트의 `a_z,ptp` 는 정속 구간의, `a_z,Jptp` 는
-///       가감속 구간의 반주기 P2P 최대다(2026-10-21 오티스폰 원시데이터로
-///       재계산해 확인, 1 · 2회는 최대가 나온 시각까지 같다).
+/// 목적: 한 번의 측정 구간을 정속과 가감속으로 나눈다. 새 측정의 경계는
+///       X·Y와 같은 TravelWindow이며, 과거 저장 구간의 확장 규칙은 보존한다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 class MotionZones {
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: MotionZones
-  /// 목적: 구간 첨자를 그대로 담는다.
+  /// 목적: 구간 첨자와 가감속 확장 시간을 담는다. 새 구간은 확장하지 않는다.
   /// 인자: runStartIndex, runEndIndex — 운행 첫 · 끝 첨자
   ///       steadyStartIndex, steadyEndIndex — 정속 첫 · 끝 첨자
   ///       sampleRate — 첨자를 초로 바꿀 표본 주기 (Hz)
+  ///       transientPaddingMs — 가감속 확장 시간. 새 측정은 0ms
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   const MotionZones({
     required this.runStartIndex,
     required this.runEndIndex,
     required this.steadyStartIndex,
     required this.steadyEndIndex,
     required this.sampleRate,
+    this.transientPaddingMs = 0,
   });
 
   /// 운행 첫 첨자
@@ -44,6 +44,9 @@ class MotionZones {
   /// 첨자를 초로 바꿀 표본 주기 (Hz)
   final double sampleRate;
 
+  /// 가감속 확장 시간(ms). 새 측정은 0, 필드 없는 과거 저장 구간은 400이다.
+  final int transientPaddingMs;
+
   /// 작성: 2026-10-21 13:10:00 · 박건준
   /// 함수: steadyStartSec
   /// 목적: 정속 시작 시각 (초, 격자 첫 행 기준).
@@ -55,28 +58,25 @@ class MotionZones {
   double get steadyEndSec => steadyEndIndex / sampleRate;
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-22 15:40:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: methodLabel
-  /// 목적: 구간을 나눈 방식을 결과 파일(result.json `signalConditioning`)에
-  ///       남길 문자열. 이 표시가 없는 2026-10-21 전 결과의 수직 최대
-  ///       (`zPtp`)는 운행 구간(출발 · 정지 0.5 m 제외) 전체의 최대라 가감속
-  ///       구간이 섞여 있고 `zJptp` 가 없다.
-  ///       - `zones(v>속도,pk비율,a<가속도,min길이ms,jpad넓힘ms)` — `of()` 의
-  ///         네 상수와 Jptp 구간을 넓힌 길이. `jpad` 가 없는 2026-10-22 전
-  ///         결과의 Jptp 는 운행(|v| > 문턱) 안에서만 낸 값이다
+  /// 목적: 새 측정이 X·Y 공통 구간을 쓰고 가감속을 확장하지 않음을 저장한다.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static String get methodLabel =>
-      'zones(v>${CaptureConfig.zoneRunSpeedMps},'
+      'zones(windowXY,'
       'pk${CaptureConfig.zonePeakRatio},'
       'a<${CaptureConfig.zoneSteadyAccelMps2},'
       'min${CaptureConfig.zoneMinimumSteadyMs}ms,'
-      'jpad${CaptureConfig.zoneTransientPaddingMs}ms)';
+      'jpad0ms)';
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: steadyMaximum
   /// 목적: 정속 구간 안 최대 반주기 P2P 를 찾는다. 리포트 1쪽 "수직진동,
-  ///       최대" 와 2쪽 수직 차트 `ptp` 다.
+  ///       최대" 와 3쪽 수직 차트 `ptp` 다.
   /// 인자: series — 가중한 진동 시계열 (mg, 이 구간과 같은 격자)
   /// 반환: 최대 반주기 P2P. 반주기가 두 개도 안 되면 null
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   HalfCyclePeakToPeak? steadyMaximum(List<double> series) {
     if (steadyEndIndex >= series.length) return null;
     // → 로직 이동: HalfCycle.maximum()
@@ -88,16 +88,13 @@ class MotionZones {
   }
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: transientMaximum
-  /// 목적: 가감속 구간 안 최대 반주기 P2P 를 찾는다. 2쪽 수직 차트 `Jptp`
-  ///       다. 가감속 구간은 운행 시작 `CaptureConfig.zoneTransientPaddingMs`
-  ///       앞 ~ 정속 앞, 정속 뒤 ~ 운행 끝 같은 길이 뒤다(기록 끝에서 자른다).
-  ///       속도가 문턱을 넘기 전 출발 충격을 넣기 위해서다(2026-10-22). 두
-  ///       조각을 따로 세고(정속 구간을 건너 이웃 봉우리를 잇지 않는다) 큰
-  ///       쪽을 고른다.
+  /// 목적: 정속을 제외한 두 가감속 조각의 최대 반주기 P2P를 찾는다.
+  ///       새 구간은 측정 경계를 넘지 않고, 과거 파일만 저장 당시 확장을 재현한다.
   /// 인자: series — 가중한 진동 시계열 (mg, 이 구간과 같은 격자)
   /// 반환: 최대 반주기 P2P. 두 조각 모두 반주기가 두 개도 안 되면 null
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   HalfCyclePeakToPeak? transientMaximum(List<double> series) {
     if (runEndIndex >= series.length) return null;
     final pad = _transientPadRows; // 운행 앞뒤로 넓힐 행 수
@@ -117,43 +114,48 @@ class MotionZones {
   }
 
   /// 작성: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: _transientPadRows
-  /// 목적: 가감속 구간을 운행 앞뒤로 넓힐 행 수.
-  /// 식: round(zoneTransientPaddingMs / 1000 x sampleRate)
-  int get _transientPadRows =>
-      (CaptureConfig.zoneTransientPaddingMs / 1000 * sampleRate).round();
+  /// 목적: 저장된 구간의 확장 시간을 행 수로 바꾼다. 새 측정은 0이다.
+  /// 식: round(transientPaddingMs / 1000 x sampleRate)
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
+  int get _transientPadRows => (transientPaddingMs / 1000 * sampleRate).round();
 
   /// 작성: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: transientPadClippedAtEnd
-  /// 목적: 운행 끝 뒤로 넓힌 가감속 구간이 기록 끝에 막혔는지 알려 준다.
-  ///       막히면 `transientMaximum()` 은 있는 데까지만 쓴다. 정지 직후
-  ///       측정을 끝낸 기록이다(2026-10-22 개발폰 상승, 정지 뒤 0.27초).
+  /// 목적: 과거 구간의 확장이 기록 끝에 막혔는지 확인한다. 새 구간은 확장하지 않는다.
   /// 인자: length — 시계열 길이 (행)
   /// 반환: 넓힌 끝이 마지막 행을 넘으면 true
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   bool transientPadClippedAtEnd(int length) =>
       runEndIndex + _transientPadRows > length - 1;
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: toMap
-  /// 목적: 결과 파일(result.json)에 담을 표로 바꾼다. 초는 사람이 읽기
-  ///       쉽게 함께 남긴다. `MotionZones.fromMap` 이 되읽는다.
+  /// 목적: 구간과 새 확장 규칙을 저장한다. 과거 기본 규칙은 기존 모양을 유지한다.
   /// 반환: 항목 이름을 열쇠로 하는 표
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   Map<String, dynamic> toMap() => <String, dynamic>{
     'runStartIndex': runStartIndex,
     'runEndIndex': runEndIndex,
     'steadyStartIndex': steadyStartIndex,
     'steadyEndIndex': steadyEndIndex,
     'sampleRate': sampleRate,
+    if (transientPaddingMs != CaptureConfig.zoneTransientPaddingMs)
+      'transientPaddingMs': transientPaddingMs,
     'steadyStartSec': steadyStartSec,
     'steadyEndSec': steadyEndSec,
   };
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
-  /// 수정: 2026-10-23 11:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: MotionZones.fromMap
-  /// 목적: `toMap()` 이 만든 표에서 구간을 되살린다.
+  /// 목적: 저장 구간을 되읽는다. 확장 필드가 없는 과거 파일은 당시 400ms를 유지한다.
   /// 인자: map — 결과 파일에서 읽은 표
   /// 반환: 되살린 구간. 첨자나 표본 주기가 빠졌으면 `FormatException`
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   factory MotionZones.fromMap(Map<String, dynamic> map) {
     // 열쇠 하나의 첨자를 읽는다. 정수가 아니면 사유를 올린다
     int index(String key) {
@@ -170,42 +172,44 @@ class MotionZones {
       steadyStartIndex: index('steadyStartIndex'),
       steadyEndIndex: index('steadyEndIndex'),
       sampleRate: rate.toDouble(),
+      transientPaddingMs:
+          (map['transientPaddingMs'] as num?)?.toInt() ??
+          CaptureConfig.zoneTransientPaddingMs,
     );
   }
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: of
-  /// 목적: 속도와 1.6Hz 저역 가속도로 정속 · 가감속 구간을 정한다.
-  ///       1. 운행: 속도 크기가 `CaptureConfig.zoneRunSpeedMps` 를 넘는 처음
-  ///          ~ 마지막
-  ///       2. 운행 안 저역 가속도 크기의 최대를 구하고, 그 최대의
-  ///          `CaptureConfig.zonePeakRatio` 를 처음 넘는 곳을 가속 봉우리,
-  ///          마지막으로 넘는 곳을 감속 봉우리로 둔다
-  ///       3. 정속 시작: 가속 봉우리 뒤 처음으로 저역 가속도 크기가
-  ///          `CaptureConfig.zoneSteadyAccelMps2` 보다 작아지는 곳. 정속 끝:
-  ///          감속 봉우리 앞에서 마지막으로 작은 곳
-  ///       4. 정속이 `CaptureConfig.zoneMinimumSteadyMs` 보다 짧으면 실패
-  ///       가속도만 보고 속도의 "최대의 99%" 같은 기준을 쓰지 않는 이유는,
-  ///       속도는 적분이라 떠다님이 쌓여 정속 중에도 기울기 때문이다
-  ///       (H6N1AP65 에서 정속이 25 ~ 37초로 잘못 잡혔다).
+  /// 목적: 기존 정속 판별을 X·Y의 동일한 측정 구간 안에서 실행한다.
+  ///       window가 없는 기존 독립 호출에만 종전 속도 경계를 사용한다.
+  ///       저역 가속도 봉우리·정속 문턱·최소 길이 규칙은 변경하지 않는다.
   /// 인자: speed — 속도 시계열 (m/s, 부호 상관없음)
   ///       accelSmooth — 1.6Hz 저역 가속도 (m/s², `speed` 와 같은 길이)
   ///       sampleRate — 표본 주기 (Hz)
+  ///       window — X·Y 공통 구간. 없으면 기존 독립 호출의 속도 경계
   /// 반환: 구간, 또는 정하지 못한 사유
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static MotionZonesResult of(
     List<double> speed,
     List<double> accelSmooth,
-    double sampleRate,
-  ) {
+    double sampleRate, {
+    TravelWindow? window,
+  }) {
     assert(speed.length == accelSmooth.length, '두 시계열 길이가 같아야 한다');
-    var runStart = -1; // 운행 첫 첨자, 못 찾으면 -1
-    var runEnd = -1; // 운행 끝 첨자
-    for (var i = 0; i < speed.length; i++) {
-      if (speed[i].abs() > CaptureConfig.zoneRunSpeedMps) {
-        if (runStart < 0) runStart = i;
-        runEnd = i;
+    var runStart = window?.startIndex ?? -1; // X·Y가 정한 시작 첨자
+    var runEnd = window?.endIndex ?? -1; // X·Y가 정한 끝 첨자 (포함)
+    if (window == null) {
+      // 기존 독립 구간 도구의 호출은 종전 속도 판별을 유지한다.
+      // 새 측정 조립은 항상 X·Y의 같은 TravelWindow를 전달한다.
+      for (var i = 0; i < speed.length; i++) {
+        if (speed[i].abs() > CaptureConfig.zoneRunSpeedMps) {
+          if (runStart < 0) runStart = i;
+          runEnd = i;
+        }
       }
     }
+    assert(runEnd < speed.length, '측정 구간은 같은 시계열 안에 있어야 한다');
     if (runStart < 0) {
       return const MotionZonesResult.failure(
         '속도가 ${CaptureConfig.zoneRunSpeedMps} m/s 를 넘는 운행이 없다',

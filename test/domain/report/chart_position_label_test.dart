@@ -9,10 +9,11 @@ import 'package:vibration_checker/domain/report/motion_chart_annotation.dart';
 import '../../support/reference_records.dart';
 
 /// 작성: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
-/// 목적: 공통 위치 문구의 부호 · 반올림과 앱 네 축 · PDF 3쪽의 일치를 검사한다.
+/// 목적: 공통 위치 문구의 부호 · 반올림과 앱 네 축 · PDF 2쪽의 일치를 검사한다.
 ///       선택 표본이나 저장된 위치를 바꾸지 않고 문구만 공유해야 한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   test('pos 이름 외에 기존 소수 첫째 자리 · 부호 · 단위는 유지한다', () {
     for (final (value, expected) in [

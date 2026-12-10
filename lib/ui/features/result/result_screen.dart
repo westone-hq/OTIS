@@ -64,25 +64,12 @@ class _Metric {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-10-27 14:00:00 · 박건준
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 변수: _metrics
-/// 목적: 결과 화면에 보여줄 지표와 그 차례. 적색 기준은 리포트와 같은
-///       `ReportThresholds` 값을 쓴다 — 화면과 리포트의 판정이 갈라지지
-///       않게 하려는 것이다. 진동은 축마다 평균(A95) · 최대(P2P) 두 줄이고
-///       X · Y 는 수평, Z 는 수직 기준이다(리포트 1쪽 수평 · 수직 행과 같은
-///       값).
-/// 근거: 인용 — 2026-10-27 사용자 지시 "수직진동, 수평진동 표현 삭제 후 X,
-///       Y, Z 의 평균 최대로 각각 변경. 기준치는 동일"(X · Y = 수평, Z = 수직,
-///       사용자 확인)
+/// 목적: PDF 1쪽과 같이 최대값·운행 거리·최대 속도 여섯 줄만 표시한다.
+///       평균 A95의 계산·저장·그래프 기준선은 유지하고 이 목록에서만 제외한다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 final List<_Metric> _metrics = <_Metric>[
-  _Metric(
-    label: 'X축 진동 평균',
-    unit: 'mg',
-    read: (r) => r.xA95,
-    exceeded: (r) => r.xA95Exceeded,
-    redLimit: ReportThresholds.horizA95RedMg,
-    decimals: 1,
-  ),
   _Metric(
     label: 'X축 진동 최대',
     unit: 'mg',
@@ -92,27 +79,11 @@ final List<_Metric> _metrics = <_Metric>[
     decimals: 1,
   ),
   _Metric(
-    label: 'Y축 진동 평균',
-    unit: 'mg',
-    read: (r) => r.yA95,
-    exceeded: (r) => r.yA95Exceeded,
-    redLimit: ReportThresholds.horizA95RedMg,
-    decimals: 1,
-  ),
-  _Metric(
     label: 'Y축 진동 최대',
     unit: 'mg',
     read: (r) => r.yPtp,
     exceeded: (r) => r.yExceeded,
     redLimit: ReportThresholds.yPtpRedMg,
-    decimals: 1,
-  ),
-  _Metric(
-    label: 'Z축 진동 평균',
-    unit: 'mg',
-    read: (r) => r.zA95,
-    exceeded: (r) => r.zA95Exceeded,
-    redLimit: ReportThresholds.zA95RedMg,
     decimals: 1,
   ),
   _Metric(
@@ -518,14 +489,14 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   /// 작성: 2026-07-03 15:21:58 · 박건준
-  /// 수정: 2026-10-28 10:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: build
   /// 목적: 결과 화면을 그린다.
   ///       - 읽는 중이면 진행 표시, 못 찾았으면 안내 박스
   ///       - `body` — 머리 카드 → "그래프 보기" 버튼(그래프는 따로 연다,
   ///         `ResultChartsScreen`. 2026-10-28 지표 아래에서 머리 카드 아래로
   ///         올림) → 경고 박스(`resultWarnings()`, 있을 때만) → (비교 중이면
-  ///         비교 대상 줄) → 지표 아홉 줄
+  ///         비교 대상 줄) → 지표 여섯 줄
   ///       - `bottomNavigationBar` — 결과 비교 · 메일 발송, 그 아래
   ///         테스트 재실행(진행 중에는 막는다). 반 폭 버튼 두 개라 문구를
   ///         다섯 글자로 맞춘다 — "메일 보내기" 는 360dp 폭에서 두 줄로
@@ -533,6 +504,7 @@ class _ResultScreenState extends State<ResultScreen> {
   ///         맞는다
   /// 인자: context — 이 화면이 어디에 놓이는지 알려주는 값
   /// 반환: 결과 화면 전체를 담는 `Scaffold` 위젯
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   @override
   Widget build(BuildContext context) {
     final result = _result; // 보여줄 측정 결과, 없으면 null

@@ -267,17 +267,17 @@ class ReportChartRenderer {
     : labelFont = labelFont ?? font;
 
   /// 작성: 2026-12-06 19:04:54 · Codex
-  /// 수정: 2026-12-06 19:38:45 · Codex
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: drawMotionAnnotations
-  /// 목적: 3쪽 pos · vel · acc를 같은 peak 시각의 빨간 세로선으로 잇는다.
-  ///       기존 2쪽 점 · 라벨 스타일을 쓰며 실제 곡선 · 다른 라벨을 피한다.
-  ///       위치 · 속도가 없는 과거 기록은 있는 정보만 표시한다. jerk와 2쪽은
+  /// 목적: 2쪽 pos · vel · acc를 같은 peak 시각의 빨간 세로선으로 잇는다.
+  ///       기존 3쪽 점 · 라벨 스타일을 쓰며 실제 곡선 · 다른 라벨을 피한다.
+  ///       위치 · 속도가 없는 과거 기록은 있는 정보만 표시한다. jerk와 3쪽은
   ///       이 함수를 부르지 않는다. 하강 total은 점 · 연결선 없이 오른쪽 위에
   ///       먼저 배치하고 다른 라벨이 피한다. 상승은 기존 배치를 유지한다.
   /// 인자: canvas — 그리기 도구, result — 저장된 측정 결과
-  ///       axes, boxes — 3쪽의 축과 각각의 서식 자리
+  ///       axes, boxes — 2쪽의 축과 각각의 서식 자리
   /// 반환: 라벨의 축 · 문구 · 영역 · 연결점 또는 요약 배치 기준점(포인트)
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 하강 total 분리 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   List<({String axis, String text, MotionRect box, MotionPoint anchor})>
   drawMotionAnnotations(
     PdfGraphics canvas, {
@@ -377,7 +377,7 @@ class ReportChartRenderer {
             ? (x: bounds.left + bounds.width, y: bounds.bottom + bounds.height)
             : anchors[j]; // 하강 total은 실제 곡선과 분리한 요약 기준점
         MotionRect? box; // 빈 곳을 찾은 라벨 자리
-        var size = markerLabelSize; // 기본은 2쪽과 같은 글자 크기
+        var size = markerLabelSize; // 기본은 3쪽과 같은 글자 크기
         for (final scale in [1.0, 0.85, 0.7]) {
           size = markerLabelSize * scale;
           // → 로직 이동: MotionAnnotationLayout.place()
@@ -529,12 +529,13 @@ class ReportChartRenderer {
       _vibrationLabel('Jptp', jptp);
 
   /// 작성: 2026-12-07 11:16:07 · Codex
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: peakLabel
-  /// 목적: 2쪽의 기존 최대값 문구 뒤에 앱과 같은 저장 위치 표기를 붙인다.
+  /// 목적: 3쪽의 기존 최대값 문구 뒤에 앱과 같은 저장 위치 표기를 붙인다.
   ///       결측 · 음수 · 비유한 위치는 추정하지 않고 기존 값 문구만 남긴다.
   /// 인자: text — 기존 ptp 또는 최대 소음 문구, positionM — 저장 위치 (m)
   /// 반환: `ptp 2.9milli-G, pos 4.0m` 꼴. Jptp에는 사용하지 않는다.
-  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static String peakLabel(String text, double? positionM) {
     if (positionM == null || !positionM.isFinite || positionM < 0) return text;
     // → 로직 이동: ChartPositionLabel.format()
@@ -1157,10 +1158,10 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-21 16:30:00 · 박건준
-  /// 수정: 2026-10-22 10:30:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: timeWindow
   /// 목적: 가로축 왼쪽 끝 · 폭 · 눈금 간격을 정한다. 리포트 2쪽 · 3쪽 여덟
-  ///       차트가 모두 이 함수 하나를 쓴다(2026-10-22, 2쪽에도 여백).
+  ///       차트가 모두 이 함수 하나를 쓴다(2026-10-22 당시 2쪽, 현재 3쪽에도 여백).
   ///       - 측정 길이 T 의 `timePaddingRatio` 씩 양쪽에 여백 — 왼쪽 끝 −4% T,
   ///         오른쪽 끝 104% T. 0 초가 틀 안쪽에 온다
   ///       - 눈금 간격은 1 · 2 · 5 x 10ⁿ 가운데 T 를 `maxTimeTickCells` 칸
@@ -1173,6 +1174,7 @@ class ReportChartRenderer {
   /// 반환: (왼쪽 끝, 폭, 눈금 간격) 초
   /// 식: T = max(minTimeSpanSec, (sampleCount - 1) / sampleRate)
   ///     start = -T x ratio,  span = T x (1 + 2 x ratio)
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static ({double start, double span, double step}) timeWindow(
     int sampleCount,
     double sampleRate,

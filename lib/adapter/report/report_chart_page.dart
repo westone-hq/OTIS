@@ -8,6 +8,8 @@ import 'package:vibration_checker/adapter/report/report_header.dart';
 import 'package:vibration_checker/adapter/report/report_text.dart';
 import 'package:vibration_checker/domain/measurement/measurement_result.dart';
 import 'package:vibration_checker/domain/report/chart_axes.dart';
+import 'package:vibration_checker/domain/report/chart_description.dart';
+import 'package:vibration_checker/domain/report/motion_chart_annotation.dart';
 import 'package:vibration_checker/domain/report/report_chart_page_layout.dart';
 import 'package:vibration_checker/domain/report/report_layout.dart';
 import 'package:vibration_checker/domain/report/report_page1_layout.dart';
@@ -53,29 +55,27 @@ class ReportChartPageRenderer {
   static const String title = '데이터 차트';
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 변수: pages
-  /// 목적: 차트 쪽 두 장의 구성. 쪽 번호와 놓일 축을 짝지어 둔다.
-  ///       - 2쪽 — 진동 세 축과 소음. 사람이 직접 느끼는 양이다
-  ///       - 3쪽 — 위치 · 속도 · 가속도 · 저크. 수직 가속도에서 이끌어 낸
-  ///         양이라 한 쪽에 모은다
-  /// 근거: 인용 — 원본 리포트의 2쪽과 3쪽 차트 차례를 그대로 옮겼다
+  /// 목적: 2쪽은 pos·vel·acc·jerk, 3쪽은 X·Y·Z·소음이다. 쪽 번호도 함께 바꾼다.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static const List<ReportChartPagePlan> pages = <ReportChartPagePlan>[
     ReportChartPagePlan(
       pageNumber: 2,
-      axes: <ChartAxisSpec>[
-        ReportChartAxes.x,
-        ReportChartAxes.y,
-        ReportChartAxes.z,
-        ReportChartAxes.noise,
-      ],
-    ),
-    ReportChartPagePlan(
-      pageNumber: 3,
       axes: <ChartAxisSpec>[
         ReportChartAxes.position,
         ReportChartAxes.speed,
         ReportChartAxes.accel,
         ReportChartAxes.jerk,
+      ],
+    ),
+    ReportChartPagePlan(
+      pageNumber: 3,
+      axes: <ChartAxisSpec>[
+        ReportChartAxes.x,
+        ReportChartAxes.y,
+        ReportChartAxes.z,
+        ReportChartAxes.noise,
       ],
     ),
   ];
@@ -154,7 +154,7 @@ class ReportChartPageRenderer {
   }
 
   /// 작성: 2026-09-23 09:40:00 · 박건준
-  /// 수정: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: draw
   /// 목적: 차트 쪽 한 장을 문서에 더한다. 순서대로 그린다.
   ///       1. 서식 이미지를 깔고 상단 · 하단 로고만 새 원본으로 덮는다
@@ -164,11 +164,11 @@ class ReportChartPageRenderer {
   ///       시계열이 빈 축도 축 틀까지는 그려진다. 마이크 권한이 없어
   ///       소음이 0 으로만 들어온 측정이 그렇다. 그때도 자리를 비우지
   ///       않는 것이 맞다 — 비우면 서식이 바뀐 것처럼 보인다.
-  ///       3쪽에만 공통 peak 세로선과 운동 지표 주석을 더한다. 2쪽은 유지한다.
+  ///       2쪽에 공통 peak 세로선과 운동 지표 주석을 더하고, 같은 축 설명을 덧붙인다.
   /// 인자: result — 값을 가져올 측정 결과
   ///       plan — 그릴 쪽의 번호와 놓을 축 넷
   /// 반환: 문서에 더해진 차트 쪽
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   PdfPage draw({
     required MeasurementResult result,
     required ReportChartPagePlan plan,
@@ -230,7 +230,7 @@ class ReportChartPageRenderer {
         result: result,
       );
     }
-    if (plan.pageNumber == 3) {
+    if (plan.pageNumber == 2) {
       // → 로직 이동: ReportChartRenderer.drawMotionAnnotations()
       chartRenderer.drawMotionAnnotations(
         canvas,
@@ -239,7 +239,64 @@ class ReportChartPageRenderer {
         boxes: ReportChartPageLayout.slots,
       );
     }
+    for (var i = 0; i < plan.axes.length; i++) {
+      // → 로직 이동: _drawDescription()
+      _drawDescription(
+        canvas,
+        result,
+        plan.axes[i],
+        ReportChartPageLayout.slots[i],
+      );
+    }
     return page;
+  }
+
+  /// 작성: 2026-12-10 09:15:53 · Codex
+  /// 함수: _drawDescription
+  /// 목적: 앱과 같은 설명을 축 아래에 놓고 공통 빨간 세로선을 피한다.
+  /// 인자: canvas — PDF 도구, result — 측정 결과, axis — 축, box — 축 자리
+  /// 반환: 없음
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
+  void _drawDescription(
+    PdfGraphics canvas,
+    MeasurementResult result,
+    ChartAxisSpec axis,
+    LayoutPlotBox box,
+  ) {
+    // → 로직 이동: ChartDescription.forAxis()
+    final description = ChartDescription.forAxis(axis); // 공통 설명, acc·jerk는 없음
+    if (description == null) return;
+    var left = box.x.toDouble();
+    var right = (box.x + box.width).toDouble();
+    if (axis.key == 'pos' || axis.key == 'vel') {
+      // → 로직 이동: MotionChartAnnotation.from(), ReportChartRenderer.timeWindow()
+      final peak = MotionChartAnnotation.from(result).peakTimeSec;
+      final time = ReportChartRenderer.timeWindow(
+        ReportChartAxes.longestSeriesLength(result),
+        result.sampleRate,
+      );
+      if (peak != null) {
+        final guide = box.x + box.width * (peak - time.start) / time.span;
+        // 선을 지우지 않고 더 넓은 쪽의 공간에 설명을 배치한다.
+        if (guide - left > right - guide) {
+          right = guide - ReportChartPageLayout.descriptionGuideGap;
+        } else {
+          left = guide + ReportChartPageLayout.descriptionGuideGap;
+        }
+      }
+    }
+    // → 로직 이동: ReportTextWriter.drawAt()
+    textWriter.drawAt(
+      canvas,
+      xPx: (left + right) / 2,
+      yPx: box.y + box.height + ReportChartPageLayout.descriptionOffset,
+      text: description,
+      sizePx: ReportChartPageLayout.descriptionSize,
+      align: LayoutAlign.center,
+      weight: LayoutWeight.regular,
+      color: ReportColors.chartGrid,
+      maxWidthPx: right - left,
+    );
   }
 
   /// 작성: 2026-09-23 09:40:00 · 박건준

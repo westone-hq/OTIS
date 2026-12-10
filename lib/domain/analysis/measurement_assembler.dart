@@ -118,7 +118,7 @@ class MeasurementAssembleResult {
 ///       없게 된다.
 class MeasurementAssembler {
   /// 작성: 2026-09-15 13:08:37 · 박건준
-  /// 수정: 2026-12-03 16:00:47 · Codex
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: assemble
   /// 목적: 격자 환산 결과 한 건을 측정 결과 모델 한 건으로 바꾼다.
   ///       - 환산이 실패했으면 바꾸지 않고 그 사유를 그대로 올린다.
@@ -143,6 +143,8 @@ class MeasurementAssembler {
   ///       - 운행 구간(`TravelWindow.of()`)을 정해 그 안에서 진동 최대
   ///         P2P · A95(`HalfCycle`)와 소음 최대를 낸다. 못 정하면 그 일곱
   ///         지표를 null 로 두고 사유를 싣는다
+  ///       - 수직도 X·Y와 동일한 TravelWindow 안에서만 정속/가감속을 구한다.
+  ///         새 가감속 구간을 앞뒤로 넓히지 않는다.
   ///       - 수직 최대 P2P 는 정속 구간(`MotionZones.of()`) 안에서, 가감속
   ///         최대(`zJptp`)는 그 밖 운행에서 내고, 수직 최대가 나온 위치를
   ///         함께 싣는다. 정속을 못 정하면 그 셋을 null 로 두고 사유를 싣는다
@@ -180,6 +182,7 @@ class MeasurementAssembler {
   ///       기록(오티스폰 EVIMP1)이면 null — 기종 응답 보정을 걸지 않는다
   /// 반환: 변환된 측정 결과, 또는 변환하지 못한 사유
   /// 식: sampleRate = 1,000,000,000 / gridIntervalNs
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static MeasurementAssembleResult assemble({
     required GridResampleResult grid,
     required SiteInfo site,
@@ -304,9 +307,14 @@ class MeasurementAssembler {
     // 수직 최대는 정속 구간, 가감속 최대는 그 밖 운행에서 낸다(OTIS 리포트
     // `a_z,ptp` · `a_z,Jptp`). 운행 구간을 못 정한 결과는 다른 지표처럼
     // 비운다
-    final zoning = canWeight
+    final zoning = window != null
         // → 로직 이동: MotionZones.of()
-        ? MotionZones.of(motion.speed, motion.accelSmooth, sampleRate)
+        ? MotionZones.of(
+            motion.speed,
+            motion.accelSmooth,
+            sampleRate,
+            window: window,
+          )
         : MotionZonesResult.failure(
             travel.failureReason ?? '가중을 걸 수 없는 격자다',
           ); // 정속 · 가감속 구간
@@ -407,15 +415,17 @@ class MeasurementAssembler {
   }
 
   /// 작성: 2026-10-22 19:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: _stopMargin
   /// 목적: 운행 끝부터 기록 끝까지의 시간을 낸다. 운행 끝은 속도 크기가
-  ///       `CaptureConfig.zoneRunSpeedMps` 를 넘은 마지막 행이다(정속 ·
-  ///       가감속 구간의 운행과 같은 정의). 짧으면 결과 화면이 "정지 후
+  ///       `CaptureConfig.zoneRunSpeedMps` 를 넘은 마지막 행이다. Z 평가의
+  ///       TravelWindow 경계와 별개인 기존 종료 여유 계산을 유지한다. 짧으면 "정지 후
   ///       1초 이상 기다린 뒤 종료" 를 알린다(`CaptureConfig.minimumStopMarginMs`).
   /// 인자: speed — 속도 시계열 (m/s, 부호 그대로)
   ///       sampleRate — 표본 속도 (Hz)
   /// 반환: 여유 (초). 움직임이 없으면 null
   /// 식: (n − 1 − 운행 끝 첨자) / sampleRate
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static double? _stopMargin(List<double> speed, double sampleRate) {
     for (var i = speed.length - 1; i >= 0; i--) {
       if (speed[i].abs() > CaptureConfig.zoneRunSpeedMps) {

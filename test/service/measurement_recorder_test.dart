@@ -138,10 +138,11 @@ GridResampler _filledResampler({
   return resampler;
 }
 
-/// 수정: 2026-10-29 16:15:04 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
 /// 목적: 측정 저장 결과와 원본 이동·실패 사유를 검사한다. Windows에서 시험
 ///       파일을 잠깐 잡은 경우 정리도 공통 파일 접근 정책으로 처리한다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -566,7 +567,7 @@ void main() {
         saved?.signalConditioning,
         'baseline+lp40bw4zp+rs100+iso18738(wd,zhp1wk)+devcomp(unknown,none)'
         '+motion(v>0.05,pad500ms)+jerk(lp1.6bw4zp)+acc(lp10.0bw4zp)'
-        '+zones(v>0.05,pk0.5,a<0.03,min1000ms,jpad400ms)+noise(A,fast,+105.2)',
+        '+zones(windowXY,pk0.5,a<0.03,min1000ms,jpad0ms)+noise(A,fast,+105.2)',
       );
 
       final meta = await metaText(); // 집계 파일 내용
@@ -607,7 +608,7 @@ void main() {
       // 정속 구간도 같은 이유로 정하지 못하고 사유를 남긴다
       expect(
         meta,
-        contains('zones: zones(v>0.05,pk0.5,a<0.03,min1000ms,jpad400ms)'),
+        contains('zones: zones(windowXY,pk0.5,a<0.03,min1000ms,jpad0ms)'),
       );
       expect(meta, contains('zonesFailureReason: '));
       expect(saved.motionZones, isNull);

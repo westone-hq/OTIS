@@ -26,7 +26,7 @@
     "zA95": 3.7082183663503985,
     "steadyStartIndex": 869,
     "steadyEndIndex": 3730,
-    "zJptp": 19.124524792146453,
+    "zJptp": 5.077676333891317,
     "noiseAvg": 45.313572327119665,
     "noiseMax": 48.73411999999999
   },
@@ -56,8 +56,14 @@
     "zA95": 5.624981871162447,
     "steadyStartIndex": 896,
     "steadyEndIndex": 1443,
-    "zJptp": 9.683200233280179,
+    "zJptp": 4.364256381491008,
     "noiseAvg": 57.73001787122208,
     "noiseMax": 63.2
+  },
+  "singleTripZOracle": {
+    "scipy": "1.15.3",
+    "date": "2026-12-10",
+    "rule": "XY TravelWindow; steady/transient subregions; zero transient extension",
+    "reason": "2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일"
   }
 }

@@ -153,15 +153,13 @@ class ReportChartAxes {
   );
 
   /// 작성: 2026-09-17 10:05:00 · 박건준
-  /// 수정: 2026-10-23 10:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 변수: position
   /// 목적: 위치(하부층 정지레벨 기준) 차트의 세로축. 데이터 양 끝에서 폭의
   ///       10% 씩 바깥을 틀 끝으로 두고(`ChartScaleKind.padded`), 가로축도
-  ///       양쪽에 여백을 둔다. 0 이 틀 꼭짓점에 붙지 않는다(OTIS 3쪽과
+  ///       양쪽에 여백을 둔다. 0 이 틀 꼭짓점에 붙지 않는다(원본 OTIS 3쪽과
   ///       같다). 최소 범위는 정지 측정(위치가 한 값)에만 쓴다.
-  /// 근거: 인용 — 최소 범위는 파이썬 프로토타입 `AXES` 위치 축 첫 단계와
-  ///       같다(2026-10-23 지움, 커밋 6bd171a 의
-  ///       `pdf_report_dev/tune_report/charts.py`)
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static const ChartAxisSpec position = ChartAxisSpec(
     key: 'pos',
     label: 'pos (m)',
@@ -275,18 +273,19 @@ class ReportChartAxes {
   }
 
   /// 작성: 2026-09-17 10:05:00 · 박건준
-  /// 수정: 2026-10-27 10:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: seriesOf
   /// 목적: 축 사양에 맞는 시계열을 측정 결과에서 꺼낸다. 어떤 축이 어떤
   ///       시계열을 그리는지 정하는 곳을 한 군데로 둔다. 리포트 차트와 결과
   ///       화면 그래프가 함께 쓴다.
   ///       속도는 부호 그대로 꺼낸다 — 하강이면 음수다. 위치는 하부층
-  ///       정지레벨 기준이라 하강이면 운행 거리에서 0 으로 내려온다. OTIS
+  ///       정지레벨 기준이라 하강이면 운행 거리에서 0 으로 내려온다. 원본 OTIS
   ///       리포트 3쪽과 같다(2026-10-21, 2026-10-10 "속도는 크기로 그린다"
   ///       결정을 바꿈). 표의 최대 속도 · 운행 거리는 그대로 크기다.
   /// 인자: spec — 꺼낼 축의 사양
   ///       result — 시계열을 가진 측정 결과
   /// 반환: 그 축이 그릴 시계열. 아직 채워지지 않았으면 빈 목록
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static List<double> seriesOf(ChartAxisSpec spec, MeasurementResult result) {
     switch (spec.key) {
       case 'x':
@@ -380,9 +379,10 @@ class ReportChartAxes {
   }
 
   /// 작성: 2026-10-27 10:00:00 · 박건준
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: ptpMarkers
   /// 목적: 진동 세 축 차트에 빨간 점을 찍을 최대 P2P 두 지점을 고른다.
-  ///       리포트 2쪽(`ReportChartRenderer`)과 결과 화면 그래프가 같은 점을
+  ///       리포트 3쪽(`ReportChartRenderer`)과 결과 화면 그래프가 같은 점을
   ///       찍도록 고르는 규칙을 이 한 곳에 둔다.
   ///       - 수직은 정속 구간 최대(`zPtp`) 쌍(`verticalPairs()`)이고, 정속
   ///         구간이 없는 결과는 `peakToPeakPair()` 다
@@ -394,6 +394,7 @@ class ReportChartAxes {
   ///       result — 지표 · 구간을 가진 측정 결과
   /// 반환: (높은 쪽, 낮은 쪽) 첨자. 진동 축이 아니거나 P2P · 자리가 없으면
   ///       null
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static ({int high, int low})? ptpMarkers(
     ChartAxisSpec spec,
     List<double> values,

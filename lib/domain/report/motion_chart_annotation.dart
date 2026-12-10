@@ -3,10 +3,10 @@ import 'package:vibration_checker/domain/report/chart_position_label.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 
 /// 작성: 2026-12-06 19:04:54 · Codex
-/// 수정: 2026-12-06 19:38:45 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 클래스: MotionChartLabel
-/// 목적: 3쪽 표본과 문구를 담고, 곡선 점에 연결하지 않는 요약 라벨을 구분한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림
+/// 목적: 2쪽 표본과 문구를 담고, 곡선 점에 연결하지 않는 요약 라벨을 구분한다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 class MotionChartLabel {
   /// 원본 시계열 첨자. 줄인 파형의 첨자가 아니다.
   final int index;
@@ -28,13 +28,13 @@ class MotionChartLabel {
 }
 
 /// 작성: 2026-12-06 19:04:54 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 클래스: MotionChartAnnotation
-/// 목적: 저장된 시계열에서 3쪽 peak 시각 · 동시 위치 · 표 지표 주석을 고른다.
+/// 목적: 저장된 시계열에서 2쪽 peak 시각 · 동시 위치 · 표 지표 주석을 고른다.
 ///       지표를 다시 계산하거나 결과를 수정하지 않는다. 없는 시계열의 끝값을
 ///       대신 읽거나, 결측 위치를 0으로 채우지 않는다.
 ///       교점 위치에 앱과 같은 `pos` 이름을 붙인다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 class MotionChartAnnotation {
   /// 절댓값 최대 가속도 표본. 모두 0이거나 데이터가 없으면 null이다.
   final int? accelerationIndex;
@@ -61,18 +61,14 @@ class MotionChartAnnotation {
   });
 
   /// 작성: 2026-12-06 19:04:54 · Codex
-  /// 수정: 2026-12-07 10:46:00 · Codex
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: from
-  /// 목적: acc 절댓값 최대와 같은 시각의 위치를 고른다. 속도는 절댓값으로
-  ///       자리를 찾고 실제 부호의 곡선에 연결한다. 운행 거리 라벨은 pos의
-  ///       마지막 유효 표본에 연결한다. 위치 곡선이 내려가면 total은 실제 점과
-  ///       분리한 요약으로 표시해 0m 도착 위치와 혼동하지 않게 한다. 저장된
-  ///       운전 방향과 위치는 바꾸지 않는다. 두 지표 문구는 1쪽 표와 같다.
-  ///       교점 위치만 공통 `pos` 문구를 쓰며 total · max는 유지한다.
+  /// 목적: X·Y와 같은 측정 구간의 acc 절댓값 최대와 같은 시각의 pos를 고른다.
+  ///       구간을 못 정한 새 기록에 임의 peak를 만들지 않는다. 구간 정보 자체가 없는
+  ///       과거 기록은 종전 표시를 유지한다. total·max 계산과 표기는 변경하지 않는다.
   /// 인자: result — 저장된 측정 결과
   /// 반환: 실제로 있는 데이터만 포함한 주석 계획
-  /// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
-  ///       2026-12-06 OTIS 메일 7번 첨부 그림 및 하강 total 분리 요청.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static MotionChartAnnotation from(MeasurementResult result) {
     final labels = <String, List<MotionChartLabel>>{}; // 축별 표시 계획
     final rate = result.sampleRate; // 모든 시계열의 공통 표본 속도 (Hz)
@@ -85,7 +81,16 @@ class MotionChartAnnotation {
       );
     }
     // → 로직 이동: _absolutePeakIndex()
-    final acc = _absolutePeakIndex(result.accelSeries); // abs 최대, 동률이면 앞쪽
+    final window = result.travelWindow; // X·Y와 동일한 측정 경계
+    final legacy = window == null && result.travelWindowFailure == null;
+    // 측정 구간을 못 정한 새 기록은 전체에서 임의 peak를 찾지 않는다.
+    final acc = window == null && !legacy
+        ? null
+        : _absolutePeakIndex(
+            result.accelSeries,
+            start: window?.startIndex ?? 0,
+            end: window?.endIndex,
+          ); // 구간 안 abs 최대, 동률이면 앞쪽. 과거 무구간 기록은 종전대로
     double? position; // peak 시각의 실제 위치 (m)
     if (acc != null) {
       labels['acc'] = [MotionChartLabel(acc, 'peak')];
@@ -144,19 +149,24 @@ class MotionChartAnnotation {
   }
 
   /// 작성: 2026-12-06 19:04:54 · Codex
+  /// 수정: 2026-12-10 09:35:29 · Codex
   /// 함수: _absolutePeakIndex
-  /// 목적: 양 · 음수 중 절댓값이 가장 큰 유효 표본을 찾는다. 0만 있으면
-  ///       가속도 peak를 만들지 않는다. 작은 실측값은 임의 문턱으로 버리지 않는다.
+  /// 목적: 지정한 첨자 범위 안에서 절댓값 최대의 첫 유효 표본을 찾는다.
+  ///       속도는 종전처럼 전체 시계열을 사용하며 가속도만 측정 구간으로 제한한다.
   /// 인자: values — 원본 시계열, includeZero — 속도 실측 0도 표시할지
+  ///       start, end — 포함할 첨자 범위. 생략하면 전체
   /// 반환: 첫 최대 절댓값의 첨자. 데이터 없음 · 0 제외 시 모두 0이면 null
-  /// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
   static int? _absolutePeakIndex(
     List<double> values, {
     bool includeZero = false,
+    int start = 0,
+    int? end,
   }) {
     int? at; // 가장 큰 유효 표본의 첨자
     var peak = 0.0; // 지금까지의 절댓값 최대
-    for (var i = 0; i < values.length; i++) {
+    final last = end == null || end >= values.length ? values.length - 1 : end;
+    for (var i = start; i <= last; i++) {
       final value = values[i]; // 원래 부호를 유지한 표본
       if (value.isFinite &&
           (value.abs() > peak || (includeZero && at == null))) {

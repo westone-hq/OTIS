@@ -85,7 +85,7 @@ MeasurementResult _result({List<double> noiseSeries = const <double>[]}) {
 }
 
 /// 작성: 2026-09-23 09:40:00 · 박건준
-/// 수정: 2026-10-23 01:10:00 · 박건준
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
 /// 목적: 차트 쪽 렌더링을 시험한다. 쪽 구성이 원본 차례와 같은지, 만들어진
 ///       PDF 의 축 틀이 서식 좌표에서 계산한 자리와 맞는지를 본다.
@@ -101,6 +101,7 @@ MeasurementResult _result({List<double> noiseSeries = const <double>[]}) {
 ///         지금은 `ReportLayout` 이 옮겨 둔 서식 좌표와 쪽 크기에서 곧바로
 ///         계산해 0.001pt 로 대조한다. 참조보다 백 배 촘촘하고, 좌표가
 ///         바뀌면 기대값도 따라 바뀐다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -123,18 +124,18 @@ void main() {
       }
     });
 
-    test('2쪽은 진동 세 축과 소음을 이 차례로 놓는다', () {
-      final keys = ReportChartPageRenderer.pages.first.axes
+    test('3쪽은 진동 세 축과 소음을 이 차례로 놓는다', () {
+      final keys = ReportChartPageRenderer.pages.last.axes
           .map((spec) => spec.key)
-          .toList(); // 2쪽 축 차례
+          .toList(); // 3쪽 축 차례
 
       expect(keys, <String>['x', 'y', 'z', 'noise']);
     });
 
-    test('3쪽은 위치 · 속도 · 가속도 · 저크를 이 차례로 놓는다', () {
-      final keys = ReportChartPageRenderer.pages.last.axes
+    test('2쪽은 위치 · 속도 · 가속도 · 저크를 이 차례로 놓는다', () {
+      final keys = ReportChartPageRenderer.pages.first.axes
           .map((spec) => spec.key)
-          .toList(); // 3쪽 축 차례
+          .toList(); // 2쪽 축 차례
 
       expect(keys, <String>['pos', 'vel', 'acc', 'jerk']);
     });
@@ -215,7 +216,7 @@ void main() {
       await file.writeAsBytes(bytes);
     });
 
-    test('소음이 들어오면 2쪽 넷째 차트에 파형이 얹힌다', () async {
+    test('소음이 들어오면 3쪽 넷째 차트에 파형이 얹힌다', () async {
       // 소음이 붙기 전에는 축 틀만 그려진다. 값이 들어오면 그 자리에
       // 꺾은선이 더해지므로 내용이 늘어난다
       final quiet = await renderReportChartPages(result: _result()); // 소음 없음
@@ -233,26 +234,26 @@ void main() {
       // 그리는 세로 자리를 빼고 눈금 자리가 네 차트 모두 같아야 한다
       final result = _result(); // 소음만 빈 측정 결과
       final bytes = await renderReportChartPages(result: result); // 만든 PDF
-      final page2 = verticalGridLines(
-        pdfChartStreams(bytes).first,
-      ); // 2쪽 차트별 세로 격자선 자리
+      final page3 = verticalGridLines(
+        pdfChartStreams(bytes).last,
+      ); // 3쪽 차트별 세로 격자선 자리
 
-      expect(page2.length, 4, reason: '차트 넷');
-      for (var i = 1; i < page2.length; i++) {
+      expect(page3.length, 4, reason: '차트 넷');
+      for (var i = 1; i < page3.length; i++) {
         expect(
-          page2[i],
-          page2.first,
+          page3[i],
+          page3.first,
           reason: '${i + 1}번째 차트의 눈금 자리가 첫 차트와 다르다',
         );
       }
     });
 
-    test('3쪽 네 차트는 시간축 양쪽 4% 여백을 같이 두고 0 초 눈금이 틀 안이다', () async {
+    test('2쪽 네 차트는 시간축 양쪽 4% 여백을 같이 두고 0 초 눈금이 틀 안이다', () async {
       final bytes = await renderReportChartPages(result: _result()); // 만든 PDF
-      final page3 = pdfChartStreams(bytes)[1]; // 3쪽 내용 스트림
-      final lines = verticalGridLines(page3); // 차트별 세로 격자선 자리
+      final page2 = pdfChartStreams(bytes)[0]; // 2쪽 내용 스트림
+      final lines = verticalGridLines(page2); // 차트별 세로 격자선 자리
       final frames = axisFrames(
-        page3,
+        page2,
         pageWidthPt: ReportLayout.pageWidthPt,
       ); // 축 틀 자리
 
@@ -268,8 +269,8 @@ void main() {
       );
     });
 
-    test('소음 시계열이 비어도 2쪽은 그려진다', () async {
-      // 2쪽 넷째 자리가 소음이고 지금 값이 없다. 빈 축 하나 때문에 쪽
+    test('소음 시계열이 비어도 3쪽은 그려진다', () async {
+      // 3쪽 넷째 자리가 소음이고 지금 값이 없다. 빈 축 하나 때문에 쪽
       // 전체가 실패하면 안 된다
       final result = _result(); // 소음만 빈 측정 결과
 
