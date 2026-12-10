@@ -1,5 +1,31 @@
 # 진동 신호 처리 사양 — 처리 순서 · result.json · meta.txt · 픽스처
 
+## 2026-12-10 main 기반 단일 운행 적용
+
+근거: **2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일**.
+
+- 기준은 main `ab25ffb`(0.0.6)이며, 운행 구간을 여러 개로 나누는 수정은 사용하지 않는다.
+  전제는 기록 중 중간 정지 없이 한 번 운행하는 것이며, 시작 시 휴대폰 흔들림을 별도 보정하지 않는다.
+- X·Y·소음의 기존 TravelWindow 판별(누적 거리에서 출발·도착 각 0.5m 제외),
+  peak·A95·소음 계산과 적분·total·최대 속도·하부층 pos 기준은 그대로다.
+- Z의 MotionZones는 바로 그 TravelWindow를 받아 기존 저역 가속도 기반 정속 판별만 실행한다.
+  Z ptp는 안쪽 정속, Jptp는 정속 밖 두 가감속 조각에서 선택한다. 새 구간의 앞뒤 0.4초 확장은 없다.
+  result.json motionZones에 `transientPaddingMs: 0`을 저장한다. 필드가 없는 과거 기록만
+  당시 400ms 규칙을 사용해 저장된 Jptp의 표시점과 의미를 보존한다.
+- acc peak도 같은 TravelWindow 안 절댓값 최대다. 구간 판별 실패 시 임의 전체 peak는 만들지 않는다.
+  구간/실패 정보가 모두 없는 오래된 기록에만 기존 전체 시계열 표시를 유지한다.
+- 앱 결과는 평균 3줄을 숨기고 최대값·소음·속도·거리 여섯 줄만 표시한다.
+  목록의 정상/초과는 X·Y·Z 최대·소음 최대 네 항목만 사용한다. A95 저장·계산·점선과 기준값은 유지한다.
+- 앱 그래프: 속도 → 거리 → X → Y → Z → 소음.
+  PDF: 1쪽 서식 유지, 2쪽 pos·vel·acc·jerk, 3쪽 X·Y·Z·소음.
+- 앱/PDF 설명은 `ChartDescription.forAxis`에서 공유한다. Z는
+  `가로: 시간 [s] · ptp: 정속 최대 · Jptp: 가감속 최대`이다.
+  X/Y·소음·속도·거리도 기존 앱 문구와 같다. acc/jerk에는 새 설명을 만들지 않는다.
+  PDF 설명은 축 아래 110px, 28px 글자, 공통 세로선과 24px 여백을 사용한다.
+- 새 측정에 적용하며 저장한 과거 PDF는 기존 캐시를 사용한다. 파일명·메일 제목·첨부 규칙은 그대로다.
+  아래 예전 결정 인용의 쪽 번호/400ms 기록은 당시 이력이며 현재 동작은 이 절이 우선한다.
+
+
 코드는 `lib/domain/analysis/`(격자 → 지표), `lib/domain/dsp/`(필터 부품),
 수치는 `lib/domain/config/capture_config.dart` 에 있다.
 
@@ -71,7 +97,7 @@ GridResampler.resample()        256Hz 격자, 두 센서가 겹친 구간 앞뒤
   같다(2026-10-23).
 - **result.json**: `signalConditioning` 에 처리 방식 문자열
   (`baseline+lp40bw4zp+rs100+iso18738(wd,zhp1wk)+devcomp(SM-S901N,lp25.0bw2zp)+motion(v>0.05,pad500ms)
-  +jerk(lp1.6bw4zp)+acc(lp10.0bw4zp)+zones(v>0.05,pk0.5,a<0.03,min1000ms,jpad400ms)
+  +jerk(lp1.6bw4zp)+acc(lp10.0bw4zp)+zones(windowXY,pk0.5,a<0.03,min1000ms,jpad0ms)
   +noise(A,fast,+105.2,48000Hz)`,
   `SignalConditioner.methodLabel` + `RideWeighting.methodLabel` +
   `DeviceResponse.methodLabel(기종)` +
@@ -79,7 +105,7 @@ GridResampler.resample()        256Hz 격자, 두 센서가 겹친 구간 앞뒤
   `accelChartMethodLabel` + `MotionZones.methodLabel` +
   `noiseMethodLabel(마이크 표본 속도)`) 과
   `travelWindow`(첨자 · 초 · m) 또는 `travelWindowFailure`, `motionZones`
-  (첨자 · 초) 또는 `motionZonesFailure`, `zJptp` · `zPtpPositionM`. `+zones`
+  (첨자 · 초 · 새 기록 transientPaddingMs=0) 또는 `motionZonesFailure`, `zJptp` · `zPtpPositionM`. `+zones`
   가 없는 2026-10-21 전 결과의 `zPtp` 는 운행 구간 전체 최대이고 Jptp ·
   위치가 없다. 2026-10-21 2차 ~ 10-22 결과는 `+devcomp` 자리에 `+zlp(20.0bw4zp)`
   가 있고 모든 기록의 수직에 20Hz 4차 저역을 건 값이다(그대로 읽는다). 그

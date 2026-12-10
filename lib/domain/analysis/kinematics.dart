@@ -67,7 +67,7 @@ class Kinematics {
   final List<double> accelSmooth;
 
   /// `accel` 에 차트 저역(`CaptureConfig.accelChartLowpassHz`)을 양방향으로
-  /// 건 가속도 (m/s²). 리포트 3쪽 가속도 차트에만 쓴다
+  /// 건 가속도 (m/s²). 리포트 2쪽 가속도 차트에만 쓴다
   final List<double> accelChart;
 
   /// 속도 시계열 (m/s). 움직인 구간 안만 적분한 값이고 밖은 0
@@ -78,7 +78,7 @@ class Kinematics {
   final List<double> travelled;
 
   /// 하부층 정지레벨 기준 위치 시계열 (m). 상승은 0 에서 오르고 하강은
-  /// 운행 거리에서 0 으로 내려온다. 리포트 3쪽 위치 차트와 수직 최대 위치가
+  /// 운행 거리에서 0 으로 내려온다. 리포트 2쪽 위치 차트와 수직 최대 위치가
   /// 쓴다
   final List<double> position;
 

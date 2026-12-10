@@ -12,14 +12,14 @@ import '../support/motion_report_records.dart';
 import '../support/reference_records.dart';
 
 /// 작성: 2026-12-06 19:04:54 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
 /// 목적: 가상 상승 · 하강 · 오른쪽 peak의 `pos` 라벨 PDF와 입력을 남긴다.
 ///       결측 기록과 total · max의 기존 표기도 같은 경로로 검사한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('3쪽 운동 주석 PDF 전후 비교 자료', () async {
+  test('2쪽 운동 주석 PDF 전후 비교 자료', () async {
     final root = Directory(
       Platform.environment['MOTION_PDF_DIR'] ?? 'build/motion_pdf_validation',
     ); // 검증 산출물 폴더

@@ -112,7 +112,7 @@ class MeasurementResult {
 
   /// Z축 가감속 구간 최대 P2P (mg). 정속 구간을 뺀 운행(출발 · 도착
   /// 가감속) 안 최대 반주기 P2P 로, OTIS 리포트 수직 차트의 `a_z,Jptp` 다.
-  /// 리포트 2쪽 수직 차트에만 적고 1쪽 표에는 올리지 않는다. null 이면
+  /// 리포트 3쪽 수직 차트에만 적고 1쪽 표에는 올리지 않는다. null 이면
   /// 2026-10-21 전 결과이거나 구간을 정하지 못했다
   final double? zJptp;
 
@@ -173,7 +173,7 @@ class MeasurementResult {
   /// 움직이면 음수
   final List<double> speedSeries;
 
-  /// 수직 가속도 시계열 (m/s²). 리포트 3쪽 차트에 그리는 값이다 — 움직인
+  /// 수직 가속도 시계열 (m/s²). 리포트 2쪽 차트에 그리는 값이다 — 움직인
   /// 구간 평균(치우침)을 빼고 10Hz 저역을 양방향으로 건 값이다
   /// (`CaptureConfig.accelChartLowpassHz`). 처리 방식에 `+acc(` 가 없는
   /// 2026-10-21 전 결과는 거르지 않은 가속도다

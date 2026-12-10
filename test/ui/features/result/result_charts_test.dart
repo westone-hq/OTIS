@@ -8,16 +8,17 @@ import 'package:vibration_checker/ui/features/result/result_charts.dart';
 import '../../../support/reference_records.dart';
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
-/// 수정: 2026-12-03 16:00:47 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 변수: _titles
 /// 목적: 결과 화면 그래프 카드 제목과 차례.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 const List<String> _titles = <String>[
+  '속도 [m/s] · vel',
+  '거리 [m] · pos',
   'X축 진동 [milli-G]',
   'Y축 진동 [milli-G]',
   'Z축 진동 [milli-G]',
   '소음 [dBA]',
-  '속도 [m/s] · vel',
-  '거리 [m] · pos',
 ];
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
@@ -44,12 +45,12 @@ Future<void> _pump(WidgetTester tester, MeasurementResult result) async {
 }
 
 /// 작성: 2026-10-27 10:00:00 · 박건준
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
 /// 목적: 진동 세 축 · 소음 · 속도 · 위치 여섯 그래프와 빈 파형 안내를 검사한다.
 ///       다른 결과로 바뀌면 Peak 값 · 위치 · 접근성 문구도 갱신되는지 확인한다.
 ///       위치 앞의 `pos` 이름은 화면과 접근성 안내에 함께 나타나야 한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   testWidgets('모든 소음 표본이 미측정이면 빈 그래프 대신 기록 없음 안내를 표시한다', (tester) async {
     final reference = assembleRecord(rideReferencePath).result!; // 실측 기준 결과
@@ -100,6 +101,12 @@ void main() {
     for (final title in _titles) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
+    final titles = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((w) => w.data)
+        .where((t) => _titles.contains(t))
+        .toList();
+    expect(titles, _titles, reason: '속도·거리 다음 진동·소음 순서');
     expect(find.text('기록된 파형이 없습니다'), findsNothing);
     expect(find.text('가로: 시간 [s] · ptp: 정속 최대 · Jptp: 가감속 최대'), findsOneWidget);
     expect(find.text('가로: 시간 [s] · 최대 소음 · 하부층 기준 위치'), findsOneWidget);

@@ -4,12 +4,12 @@ import 'package:vibration_checker/domain/report/chart_position_label.dart';
 import 'package:vibration_checker/domain/report/report_metrics.dart';
 
 /// 작성: 2026-12-03 14:34:12 · Codex
-/// 수정: 2026-12-07 10:46:00 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 클래스: ChartPeakAnnotation
 /// 목적: PDF와 같은 지표 · 표시점 · 저장 위치로 앱 그래프 주석을 만든다.
 ///       위치가 없는 옛 기록에서 시계열로 위치를 새로 추정하지 않는다.
-///       위치 문구는 PDF 3쪽과 같은 `pos` 표기 함수를 사용한다.
-/// 근거: 인용 — 2026-12-07 박건준 의견: 거리값 앞에 ptp처럼 이름 표시
+///       위치 문구는 PDF 2쪽과 같은 `pos` 표기 함수를 사용한다.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 class ChartPeakAnnotation {
   /// 표시할 최대값. 진동은 milli-G, 소음은 dBA다.
   final double value;

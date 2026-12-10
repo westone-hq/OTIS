@@ -99,13 +99,13 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// 작성: 2026-10-04 18:15:24 · 박건준
-/// 수정: 2026-12-06 19:04:54 · Codex
+/// 수정: 2026-12-10 09:35:29 · Codex
 /// 함수: main
 /// 목적: 아홉 지표 · 기준 초과 표시 · 결과 비교 · 그래프 이동을 검사한다.
 ///       신규 기록은 중립 측정 구간으로, 기존 방향 기록은 출발 → 도착으로 표시한다.
 ///       재실행은 방향을 묻거나 과거 하중을 요구하지 않고 남은 현장 정보로 시작한다.
 ///       접두어 없는 신규 이름과 기존 기록의 이름을 함께 검사한다.
-/// 근거: 인용 — 2026-12-06 OTIS 메일 7번 첨부 그림 및 파일명 수정 요청.
+/// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
 void main() {
   late Directory temp; // 이번 시험이 쓸 임시 폴더
 
@@ -118,9 +118,7 @@ void main() {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
-  testWidgets('X · Y · Z 평균 · 최대와 소음 · 거리 · 속도 아홉 줄을 보이고 넘은 값에 경고를 붙인다', (
-    tester,
-  ) async {
+  testWidgets('평균은 숨기고 최대값 · 소음 · 거리 · 속도 여섯 줄만 표시한다', (tester) async {
     await tester.runAsync(
       () => MeasurementRepository.instance.save(
         _result(
@@ -137,11 +135,8 @@ void main() {
     await _settle(tester);
 
     for (final label in <String>[
-      'X축 진동 평균 [mg]',
       'X축 진동 최대 [mg]',
-      'Y축 진동 평균 [mg]',
       'Y축 진동 최대 [mg]',
-      'Z축 진동 평균 [mg]',
       'Z축 진동 최대 [mg]',
       '소음 최대 [dBA]',
       '운행 거리 [m]',
@@ -156,15 +151,14 @@ void main() {
     expect(find.text('1.74'), findsOneWidget, reason: '리포트와 같은 둘째 자리');
     expect(
       find.byIcon(Icons.error_outline),
-      findsNWidgets(4),
-      reason: 'X 평균(13.5 초과) · X 최대(25.5) · Z 평균(21) · Z 최대(30)',
-    );
-    expect(
-      find.text('13.5mg 초과 시 적색'),
       findsNWidgets(2),
-      reason: 'X · Y 평균은 수평 기준',
+      reason: '최대 X와 Z만 초과; 평균은 표시하지 않는다',
     );
-    expect(find.text('21mg 초과 시 적색'), findsOneWidget, reason: 'Z 평균 수직');
+    for (final axis in ['X', 'Y', 'Z']) {
+      expect(find.text('$axis축 진동 평균 [mg]'), findsNothing);
+    }
+    expect(find.text('13.5mg 초과 시 적색'), findsNothing);
+    expect(find.text('21mg 초과 시 적색'), findsNothing);
     expect(
       find.text('25.5mg 초과 시 적색'),
       findsNWidgets(2),

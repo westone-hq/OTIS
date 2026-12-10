@@ -138,7 +138,8 @@ def device_comp(z, fs=FS):
     """기종 응답 보정(갤럭시 S22): 가중한 Z 에 2차 25Hz 저역 양방향."""
     return sosfiltfilt(butter(DEVICE_COMP_ORDER, DEVICE_COMP_HZ, fs=fs, output='sos'), z)
 ZONE_V, ZONE_PEAK, ZONE_A, ZONE_MIN_S = 0.05, 0.5, 0.03, 1.0  # CaptureConfig.zone* (2026-10-21)
-ZONE_JPAD_S = 0.4  # CaptureConfig.zoneTransientPaddingMs (2026-10-22)
+# 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
+ZONE_JPAD_S = 0.0  # 새 측정은 X·Y 구간 밖으로 확장하지 않는다
 
 
 def vertical_path(z, fs=FS):
@@ -147,12 +148,15 @@ def vertical_path(z, fs=FS):
     return weight_vertical(z, fs)
 
 
-def _zones(v, smooth):
+def _zones(v, smooth, window=None):
     """MotionZones.of() 와 같다. 정하지 못하면 None."""
-    run = np.where(np.abs(v) > ZONE_V)[0]
-    if not len(run):
-        return None
-    rs, re = run[0], run[-1]
+    if window is not None:
+        rs, re = window
+    else:
+        run = np.where(np.abs(v) > ZONE_V)[0]
+        if not len(run):
+            return None
+        rs, re = run[0], run[-1]
     a = np.abs(smooth)
     over = np.where(a[rs:re + 1] > a[rs:re + 1].max() * ZONE_PEAK)[0] + rs
     ap, dp = over[0], over[-1]
@@ -230,7 +234,7 @@ def _pipeline(src):
         out[k + 'A95'] = float(vals[int(np.ceil(0.95 * len(vals))) - 1])
     # 수직 최대 = 정속 구간 최대, Jptp = 가감속 구간 최대 (2026-10-21, 앱 MotionZones)
     smooth = sosfiltfilt(butter(4, 1.6, fs=FS, output='sos'), acc)
-    zones = _zones(v, smooth)
+    zones = _zones(v, smooth, window=(start, end))
     if zones is None:
         out['zPtp'] = out['zPtpIndices'] = out['zJptp'] = None
     else:

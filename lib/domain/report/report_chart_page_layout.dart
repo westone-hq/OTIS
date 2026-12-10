@@ -77,6 +77,24 @@ class ReportChartPageLayout {
   /// 차트 자리의 세로 길이 (픽셀). 네 자리가 모두 같다
   static const int slotHeight = 198;
 
+  /// 작성: 2026-12-10 09:15:53 · Codex
+  /// 변수: descriptionOffset
+  /// 목적: 공통 설명의 중심을 축 아래 110px에 놓아 시간축과 다음 차트를 피한다.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
+  static const int descriptionOffset = 110;
+
+  /// 작성: 2026-12-10 09:21:54 · Codex
+  /// 변수: descriptionSize
+  /// 목적: 공통 설명 글자 크기(px). 약 7.4pt로 기존 그래프 좌표를 유지한다.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
+  static const int descriptionSize = 28;
+
+  /// 작성: 2026-12-10 09:21:54 · Codex
+  /// 변수: descriptionGuideGap
+  /// 목적: 공통 빨간 세로선과 설명 사이 최소 여백(px). 선을 지우지 않고 피한다.
+  /// 근거: 인용 — 2026-12-08 OTIS 요청: 그래프 순서 · PDF 설명 · 평균 삭제 / Z · acc 측정 구간 통일
+  static const int descriptionGuideGap = 24;
+
   /// 작성: 2026-09-15 19:43:50 · 박건준
   /// 변수: slots
   /// 목적: 차트 네 자리를 위에서 아래 차례대로 모아 둔 것. 세로 좌표만
