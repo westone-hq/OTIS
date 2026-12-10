@@ -559,7 +559,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-11 19:20:58 · 박건준
-  /// 수정: 2026-12-07 11:16:07 · Codex
+  /// 수정: 2026-12-10 10:37:23 · Codex
   /// 함수: _drawPeakToPeak
   /// 목적: 진동 세 축 차트에 최대 P2P 를 만든 두 지점을 표시하고 값을 적는다.
   ///       - 두 지점(`ReportChartAxes.ptpMarkers()`, 결과 화면 그래프와 같은
@@ -577,6 +577,7 @@ class ReportChartRenderer {
   ///       P2P 가 없는 축(진동 축이 아님, 구간을 못 정한 결과, 예전 결과)은
   ///       바로 돌아간다. 0 으로 채우지 않는다.
   ///       저장 위치가 없는 기록과 Jptp는 거리 없는 기존 문구를 유지한다.
+  ///       Z의 두 라벨은 뒤에 그릴 점까지 포함해 네 표시점을 모두 피한다.
   /// 인자: canvas — 그리기 도구
   ///       frame — 축 틀과 값 옮기기
   ///       spec — 그리는 축의 사양
@@ -584,7 +585,7 @@ class ReportChartRenderer {
   ///       result — 지표와 표본 주기를 가진 측정 결과
   /// 반환: 적은 글자 상자와 빨간 점(흰 테 포함)이 차지한 자리. A95 글자
   ///       (`_drawA95Label()`)가 피한다. 아무것도 적지 않았으면 빈 목록
-  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  /// 근거: 인용 — 2026-12-10 사용자 요청: Z 빨간 점이 pos 글자를 가리지 않게 배치
   ///       2026-10-15 사용자 지시 "굵은 점으로 표시하고 그 선
   ///       왼쪽이든 오른쪽이든 가능한 부분에 값 표시", 2026-10-15 점검 지시
   ///       "빨간 점 두 개는 최대 반주기 P2P 를 만든 이웃 봉우리 · 골 쌍"
@@ -609,6 +610,19 @@ class ReportChartRenderer {
       result,
     ); // ptp 두 지점, P2P 가 없거나 못 찾으면 null
 
+    final jptp = result.zJptp; // 가감속 구간 최대, 없으면 null
+    final jat = vertical?.transient; // Jptp 두 지점, 없으면 null
+    // 뒤에 그리는 Jptp 점도 ptp 글자 위에 덧그려지지 않게 미리 피한다.
+    final avoidMarkers = spec.key == 'z'
+        ? <_Box>[
+            // → 로직 이동: _markerBoxes()
+            if (ptp != null && at != null)
+              ..._markerBoxes(frame, values, result, at),
+            // → 로직 이동: _markerBoxes()
+            if (jptp != null && jat != null)
+              ..._markerBoxes(frame, values, result, jat),
+          ]
+        : const <_Box>[]; // X·Y의 기존 배치는 유지한다
     _Box? taken; // 이미 적은 글자 상자. 다음 글자가 피한다
     if (ptp != null && at != null) {
       final position = switch (spec.key) {
@@ -621,13 +635,19 @@ class ReportChartRenderer {
       // → 로직 이동: peakLabel()
       final text = peakLabel(ptpLabel(ptp), position); // 숫자 표기는 유지한다
       // → 로직 이동: _drawPair()
-      taken = _drawPair(canvas, frame, values, result, at, text);
+      taken = _drawPair(
+        canvas,
+        frame,
+        values,
+        result,
+        at,
+        text,
+        avoidMarkers: avoidMarkers,
+      );
       drawn.add(taken);
       // → 로직 이동: _markerBoxes()
       drawn.addAll(_markerBoxes(frame, values, result, at));
     }
-    final jptp = result.zJptp; // 가감속 구간 최대, 없으면 null
-    final jat = vertical?.transient; // Jptp 두 지점, 없으면 null
     if (jptp != null && jat != null) {
       // → 로직 이동: _drawPair()
       final label = _drawPair(
@@ -638,6 +658,7 @@ class ReportChartRenderer {
         jat,
         jptpLabel(jptp), // → 로직 이동: jptpLabel()
         avoid: taken,
+        avoidMarkers: avoidMarkers,
       ); // Jptp 글자 상자
       drawn.add(label);
       // → 로직 이동: _markerBoxes()
@@ -674,6 +695,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-21 13:10:00 · 박건준
+  /// 수정: 2026-12-10 10:37:23 · Codex
   /// 함수: _drawPair
   /// 목적: 반주기 P2P 두 지점에 빨간 점을 찍고 높은 쪽 옆에 문구를 적는다.
   /// 인자: canvas — 그리기 도구
@@ -683,7 +705,9 @@ class ReportChartRenderer {
   ///       at — (높은 쪽, 낮은 쪽) 첨자
   ///       text — 적을 문구
   ///       avoid — 피할 글자 상자. 없으면 null
+  ///       avoidMarkers — 아직 그리지 않은 점을 포함해 피할 Z 표시점 영역
   /// 반환: 적은 글자 상자
+  /// 근거: 인용 — 2026-12-10 사용자 요청: Z 빨간 점이 pos 글자를 가리지 않게 배치
   _Box _drawPair(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -692,6 +716,7 @@ class ReportChartRenderer {
     ({int high, int low}) at,
     String text, {
     _Box? avoid,
+    List<_Box> avoidMarkers = const [],
   }) {
     for (final index in <int>[at.low, at.high]) {
       // → 로직 이동: _drawMarker()
@@ -709,6 +734,7 @@ class ReportChartRenderer {
       anchorX: frame.xOfTime(at.high / result.sampleRate),
       anchorY: frame.yOfValue(values[at.high]),
       avoid: avoid,
+      avoidMarkers: avoidMarkers,
     );
   }
 
@@ -730,7 +756,7 @@ class ReportChartRenderer {
   }
 
   /// 작성: 2026-10-15 15:53:26 · 박건준
-  /// 수정: 2026-12-07 11:16:07 · Codex
+  /// 수정: 2026-12-10 10:37:23 · Codex
   /// 함수: _drawSideLabel
   /// 목적: 표시점 옆에 값을 흰 상자에 빨간 굵은 글자로 적는다.
   ///       - 가로: 점 오른쪽에 둔다. 상자가 축 틀 오른쪽을 넘으면 점
@@ -750,8 +776,9 @@ class ReportChartRenderer {
   ///       text — 적을 문구
   ///       anchorX, anchorY — 옆에 붙을 표시점 중심 (포인트)
   ///       avoid — 겹치지 않게 피할 상자. 없으면 null
+  ///       avoidMarkers — 라벨이 덮지 않을 Z의 모든 표시점 영역
   /// 반환: 적은 상자
-  /// 근거: 인용 — 2026-12-07 박건준 의견: PDF 2쪽도 앱처럼 거리 표시
+  /// 근거: 인용 — 2026-12-10 사용자 요청: Z 빨간 점이 pos 글자를 가리지 않게 배치
   _Box _drawSideLabel(
     PdfGraphics canvas,
     _ChartFrame frame,
@@ -759,6 +786,7 @@ class ReportChartRenderer {
     required double anchorX,
     required double anchorY,
     _Box? avoid,
+    List<_Box> avoidMarkers = const [],
   }) {
     final textWidth = _widthOf(text, markerLabelSize, labelFont); // 글자 폭
     final boxWidth = textWidth + labelPadding * 2; // 상자 가로 (포인트)
@@ -786,8 +814,12 @@ class ReportChartRenderer {
     const step = boxHeight + labelGap; // 위 · 아래로 옮길 한 칸 (포인트)
     var left = leftOf(right: true); // 상자 왼쪽 끝
     var centerY = centerOf(anchorY); // 상자 세로 가운데
-    if (avoid != null) {
-      var found = false; // 길어진 ptp와 Jptp를 분리할 자리를 찾았는지
+    // 라벨끼리의 분리와 모든 Z 표시점 회피를 같은 후보에서 확인한다.
+    bool isFree(_Box box) =>
+        (avoid == null || !box.overlaps(avoid)) &&
+        !avoidMarkers.any(box.overlaps);
+    if (avoid != null || avoidMarkers.isNotEmpty) {
+      var found = false; // 라벨과 Z의 네 점을 피할 자리를 찾았는지
       for (final (dy, right) in <(double, bool)>[
         (0, true),
         (0, false),
@@ -802,7 +834,8 @@ class ReportChartRenderer {
           width: boxWidth,
           height: boxHeight,
         ); // 이 자리에 둔 상자
-        if (!candidate.overlaps(avoid)) {
+        // → 로직 이동: isFree()
+        if (isFree(candidate)) {
           left = candidate.left;
           centerY = candidate.bottom + boxHeight / 2;
           found = true;
@@ -827,7 +860,8 @@ class ReportChartRenderer {
               width: boxWidth,
               height: boxHeight,
             ); // 한 칸 이동으로 분리되지 않을 때 틀 안의 다른 빈 곳
-            if (candidate.overlaps(avoid)) continue;
+            // → 로직 이동: isFree()
+            if (!isFree(candidate)) continue;
             left = candidate.left;
             centerY = candidate.bottom + boxHeight / 2;
             found = true;
